@@ -18,7 +18,7 @@ class HealthSyncPage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Human Digital Twin'),
+            Text('Human sync Twin'),
             Text('Health Data Synchronization', style: TextStyle(fontSize: 12)),
           ],
         ),
@@ -30,7 +30,6 @@ class HealthSyncPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Action Buttons
               Row(
                 children: [
                   Expanded(
@@ -41,7 +40,7 @@ class HealthSyncPage extends StatelessWidget {
                         );
                       },
                       icon: const Icon(Icons.cloud_sync),
-                      label: const Text('Sync 24 Jam'),
+                      label: const Text('Sync 24 Jam seharian '),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -58,7 +57,6 @@ class HealthSyncPage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              // Status Card
               BlocBuilder<HealthSyncBloc, HealthSyncState>(
                 builder: (context, state) {
                   return _StatusCard(state: state);
@@ -66,7 +64,6 @@ class HealthSyncPage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              // Data List or Empty/Error State
               Expanded(
                 child: BlocBuilder<HealthSyncBloc, HealthSyncState>(
                   builder: (context, state) {
@@ -239,7 +236,7 @@ class _StatusCard extends StatelessWidget {
       HealthSyncStatus.initial => Colors.grey,
       HealthSyncStatus.loading => Colors.orange,
       HealthSyncStatus.success => Colors.green,
-      HealthSyncStatus.failure => Colors.red,
+      HealthSyncStatus.failure => Colors.blue,
     };
   }
 
@@ -434,7 +431,7 @@ class _DataListView extends StatelessWidget {
       itemBuilder: (context, index) {
         final metric = metrics[index];
         final isHeartRate = metric.type == HealthMetricType.heartRate;
-        final metricColor = isHeartRate ? Colors.red : Colors.blue;
+        final metricColor = isHeartRate ? Colors.green : Colors.blue;
         final metricIcon = isHeartRate ? Icons.favorite : Icons.directions_walk;
 
         return Card(
