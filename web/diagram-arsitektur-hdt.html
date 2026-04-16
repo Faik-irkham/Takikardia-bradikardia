@@ -117,6 +117,33 @@
       overflow-x: auto;
     }
 
+    .card-clean-arch .card-head h2 {
+      font-size: 1.18rem;
+    }
+
+    .card-clean-arch .card-head p {
+      font-size: 1rem;
+    }
+
+    .diagram-clean-arch .mermaid svg {
+      min-width: 1500px;
+      height: auto;
+    }
+
+    .diagram-clean-arch .mermaid svg text,
+    .diagram-clean-arch .mermaid svg .label,
+    .diagram-clean-arch .mermaid svg tspan {
+      font-size: 24px !important;
+      font-weight: 600;
+    }
+
+    .diagram-clean-arch .mermaid svg .edgeLabel,
+    .diagram-clean-arch .mermaid svg .edgeLabel p,
+    .diagram-clean-arch .mermaid svg .edgeLabel span {
+      font-size: 19px !important;
+      font-weight: 600;
+    }
+
     .section-title {
       margin: 28px 2px 10px;
       font-size: 1.05rem;
@@ -188,7 +215,7 @@
     </header>
 
     <section class="grid">
-      <article class="card">
+      <article class="card card-clean-arch">
         <div class="card-head">
           <h2>1) Diagram Arsitektur Berlapis (Clean Architecture)</h2>
           <p>
@@ -196,7 +223,7 @@
             external service OS health.
           </p>
         </div>
-        <div class="diagram">
+        <div class="diagram diagram-clean-arch">
           <div class="mermaid">
             flowchart TD
             subgraph Pres["PRESENTATION LAYER"]
