@@ -2,6 +2,10 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        maven {
+            url = uri("http://120.78.153.20:8081/repository/maven-public/")
+            isAllowInsecureProtocol = true
+        }
     }
 }
 

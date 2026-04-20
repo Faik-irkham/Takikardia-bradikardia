@@ -39,6 +39,12 @@ android {
     }
 }
 
+dependencies {
+    implementation("androidx.lifecycle:lifecycle-process:2.8.4")
+    implementation("com.topstep.wearkit:sdk-base:3.0.2")
+    implementation("com.topstep.wearkit:sdk-fitcloud:3.0.2")
+}
+
 flutter {
     source = "../.."
 }

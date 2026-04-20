@@ -1,6 +1,15 @@
 import 'package:equatable/equatable.dart';
 
-enum HealthMetricType { heartRate, steps }
+enum HealthMetricType {
+  activeCalories,
+  bloodPressure,
+  bodyTemperature,
+  distance,
+  heartRate,
+  oxygenSaturation,
+  sleep,
+  steps,
+}
 
 class HealthMetricEntity extends Equatable {
   const HealthMetricEntity({

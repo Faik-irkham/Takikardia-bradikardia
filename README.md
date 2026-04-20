@@ -1,6 +1,7 @@
 # Health Data Sync Middleware (Flutter)
 
 Middleware aplikasi Flutter untuk sinkronisasi data kesehatan dari platform OS health:
+
 - Android: Google Health Connect
 - iOS: Apple HealthKit (melalui package health)
 
@@ -31,17 +32,20 @@ Proyek ini menerapkan Clean Architecture + BLoC, dengan fokus sinkronisasi data 
 - [lib/src/core/error](lib/src/core/error)
 
 Entry point aplikasi:
+
 - [lib/main.dart](lib/main.dart)
 - [lib/src/app.dart](lib/src/app.dart)
 
 ## Dukungan Platform
 
 Android:
+
 - Menggunakan Google Health Connect.
 - Wajib `minSdk = 26` (sudah diset di konfigurasi Android).
 - Membutuhkan permission health yang relevan di AndroidManifest.
 
 iOS:
+
 - Akses Apple HealthKit melalui package health.
 - Konfigurasi capability/permission iOS mengikuti kebutuhan deployment Anda.
 
@@ -96,9 +100,9 @@ flutter test
 ## Catatan Implementasi Saat Ini
 
 - Tipe metrik yang aktif saat ini:
-	- Heart Rate
-	- Steps
+  - Heart Rate
+  - Steps
 - Untuk menambah metrik baru, perlu update di:
-	- pemetaan enum/domain
-	- tracked types pada repository data
-	- mapping model/UI
+  - pemetaan enum/domain
+  - tracked types pada repository data
+  - mapping model/UI

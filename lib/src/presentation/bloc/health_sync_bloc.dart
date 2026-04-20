@@ -29,6 +29,7 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
         status: HealthSyncStatus.loading,
         clearError: true,
         requiresHealthConnectInstall: false,
+        diagnostics: const [],
       ),
     );
 
@@ -37,11 +38,13 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
         endTime: event.endTime,
         lookback: event.lookback,
       );
+      final diagnostics = await _syncHealthDataUseCase.getLastDiagnostics();
 
       emit(
         state.copyWith(
           status: HealthSyncStatus.success,
           metrics: metrics,
+          diagnostics: diagnostics,
           syncedAt: DateTime.now(),
           clearError: true,
         ),

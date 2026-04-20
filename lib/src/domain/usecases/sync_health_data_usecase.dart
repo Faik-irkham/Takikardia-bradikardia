@@ -1,4 +1,5 @@
 import '../entities/health_metric_entity.dart';
+import '../entities/health_sensor_diagnostic_entity.dart';
 import '../repositories/i_health_repository.dart';
 
 class SyncHealthDataUseCase {
@@ -18,5 +19,9 @@ class SyncHealthDataUseCase {
 
   Future<void> promptInstallHealthConnect() {
     return _repository.promptInstallHealthConnect();
+  }
+
+  Future<List<HealthSensorDiagnosticEntity>> getLastDiagnostics() {
+    return _repository.getLastDiagnostics();
   }
 }
