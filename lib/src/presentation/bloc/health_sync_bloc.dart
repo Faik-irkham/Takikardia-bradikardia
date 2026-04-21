@@ -18,21 +18,18 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
     on<HealthSyncReset>(_onHealthSyncReset);
     on<HealthConnectInstallRequested>(_onHealthConnectInstallRequested);
     on<HealthLiveModeToggled>(_onHealthLiveModeToggled);
+
+    _startAutoRefreshTimer();
+    add(const HealthSyncRequested(lookback: _autoSeedLookback));
   }
 
   final SyncHealthDataUseCase _syncHealthDataUseCase;
   final ArrhythmiaWarningAssessor _warningAssessor;
   Timer? _liveRefreshTimer;
 
-  static const Duration _liveRefreshInterval = Duration(seconds: 15);
-  static const Duration _liveRefreshLookback = Duration(minutes: 5);
-  static const Duration _liveSeedLookback = Duration(hours: 24);
-
-  @override
-  Future<void> close() {
-    _stopLiveRefreshTimer();
-    return super.close();
-  }
+  static const Duration _autoRefreshInterval = Duration(seconds: 15);
+  static const Duration _autoRefreshLookback = Duration(minutes: 15);
+  static const Duration _autoSeedLookback = Duration(hours: 24);
 
   Future<void> _onHealthSyncRequested(
     HealthSyncRequested event,
@@ -42,14 +39,16 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
       return;
     }
 
-    emit(
-      state.copyWith(
-        status: HealthSyncStatus.loading,
-        clearError: true,
-        requiresHealthConnectInstall: false,
-        diagnostics: event.backgroundRefresh ? state.diagnostics : const [],
-      ),
-    );
+    if (!event.backgroundRefresh) {
+      emit(
+        state.copyWith(
+          status: HealthSyncStatus.loading,
+          clearError: true,
+          requiresHealthConnectInstall: false,
+          diagnostics: const [],
+        ),
+      );
+    }
 
     try {
       final fetchedMetrics = await _syncHealthDataUseCase(
@@ -164,35 +163,8 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
     HealthLiveModeToggled event,
     Emitter<HealthSyncState> emit,
   ) async {
-    if (event.enabled) {
-      if (state.isLiveModeEnabled) {
-        return;
-      }
-
-      emit(state.copyWith(isLiveModeEnabled: true, clearError: true));
-      _startLiveRefreshTimer();
-
-      add(
-        const HealthSyncRequested(
-          lookback: _liveSeedLookback,
-          backgroundRefresh: true,
-        ),
-      );
-      return;
-    }
-
-    if (!state.isLiveModeEnabled) {
-      return;
-    }
-
-    _stopLiveRefreshTimer();
-    emit(
-      state.copyWith(
-        isLiveModeEnabled: false,
-        clearError: true,
-        arrhythmiaWarning: _warningAssessor.assess(state.metrics),
-      ),
-    );
+    // Auto refresh is always on; this event is kept for backward compatibility.
+    emit(state.copyWith(clearError: true));
   }
 
   Future<void> _onHealthConnectInstallRequested(
@@ -232,28 +204,27 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
     HealthSyncReset event,
     Emitter<HealthSyncState> emit,
   ) {
-    _stopLiveRefreshTimer();
     emit(const HealthSyncState());
+    add(const HealthSyncRequested(lookback: _autoSeedLookback));
   }
 
-  void _startLiveRefreshTimer() {
+  void _startAutoRefreshTimer() {
     _liveRefreshTimer?.cancel();
-    _liveRefreshTimer = Timer.periodic(_liveRefreshInterval, (_) {
-      if (!state.isLiveModeEnabled ||
-          state.status == HealthSyncStatus.loading) {
+    _liveRefreshTimer = Timer.periodic(_autoRefreshInterval, (_) {
+      if (state.status == HealthSyncStatus.loading) {
         return;
       }
 
       add(
         const HealthSyncRequested(
-          lookback: _liveRefreshLookback,
+          lookback: _autoRefreshLookback,
           backgroundRefresh: true,
         ),
       );
     });
   }
 
-  void _stopLiveRefreshTimer() {
+  void _stopAutoRefreshTimer() {
     _liveRefreshTimer?.cancel();
     _liveRefreshTimer = null;
   }
@@ -269,5 +240,11 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
 
     final merged = LinkedHashSet<T>.of(existing)..addAll(incoming);
     return merged.toList(growable: false);
+  }
+
+  @override
+  Future<void> close() {
+    _stopAutoRefreshTimer();
+    return super.close();
   }
 }

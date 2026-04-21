@@ -140,9 +140,7 @@ class HealthSyncPage extends StatelessWidget {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(
-                                      state.isLiveModeEnabled
-                                          ? 'Memperbarui data realtime...'
-                                          : 'Memperbarui data terbaru...',
+                                      'Memperbarui data terbaru...',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium
@@ -183,7 +181,7 @@ class HealthSyncPage extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              flex: 3,
+              flex: 4,
               child: FilledButton.icon(
                 onPressed: () {
                   context.read<HealthSyncBloc>().add(
@@ -196,35 +194,6 @@ class HealthSyncPage extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   backgroundColor: Colors.blue[600],
                 ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: BlocBuilder<HealthSyncBloc, HealthSyncState>(
-                buildWhen: (previous, current) =>
-                    previous.isLiveModeEnabled != current.isLiveModeEnabled,
-                builder: (context, state) {
-                  final isEnabled = state.isLiveModeEnabled;
-                  return FilledButton.tonalIcon(
-                    onPressed: () {
-                      context.read<HealthSyncBloc>().add(
-                        HealthLiveModeToggled(enabled: !isEnabled),
-                      );
-                    },
-                    icon: Icon(isEnabled ? Icons.bolt : Icons.bolt_outlined),
-                    label: Text(isEnabled ? 'Live On' : 'Live Off'),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      backgroundColor: isEnabled
-                          ? Colors.green[600]
-                          : Colors.grey[200],
-                      foregroundColor: isEnabled
-                          ? Colors.white
-                          : Colors.grey[800],
-                    ),
-                  );
-                },
               ),
             ),
             const SizedBox(width: 12),
@@ -250,7 +219,7 @@ class HealthSyncPage extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Live mode memperbarui chart HR, SpO2, dan Suhu setiap 15 detik selama halaman terbuka.',
+          'Aplikasi otomatis memperbarui data terbaru setiap 15 detik selama halaman terbuka.',
           style: Theme.of(
             context,
           ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
@@ -271,7 +240,10 @@ class HealthSyncPage extends StatelessWidget {
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
-          _DiagnosticsGrid(diagnostics: state.diagnostics),
+          _DiagnosticsGrid(
+            diagnostics: state.diagnostics,
+            metrics: state.metrics,
+          ),
           const SizedBox(height: 20),
           Text(
             'Grafik Tiap Sensor',
@@ -280,10 +252,7 @@ class HealthSyncPage extends StatelessWidget {
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
-          _DataListView(
-            metrics: state.metrics,
-            isLiveModeEnabled: state.isLiveModeEnabled,
-          ),
+          _DataListView(metrics: state.metrics),
         ],
       );
     }
@@ -704,15 +673,24 @@ class _StatCard extends StatelessWidget {
 }
 
 class _DiagnosticsGrid extends StatelessWidget {
-  const _DiagnosticsGrid({required this.diagnostics});
+  const _DiagnosticsGrid({required this.diagnostics, required this.metrics});
 
   final List<HealthSensorDiagnosticEntity> diagnostics;
+  final List<HealthMetricEntity> metrics;
 
   @override
   Widget build(BuildContext context) {
+    final isCompactWidth = MediaQuery.sizeOf(context).width < 380;
     final diagnosticsByType = {
       for (final diagnostic in diagnostics) diagnostic.type: diagnostic,
     };
+    final latestByType = <HealthMetricType, DateTime>{};
+    for (final metric in metrics) {
+      final previous = latestByType[metric.type];
+      if (previous == null || metric.timestamp.isAfter(previous)) {
+        latestByType[metric.type] = metric.timestamp;
+      }
+    }
 
     return GridView.count(
       crossAxisCount: 2,
@@ -720,7 +698,7 @@ class _DiagnosticsGrid extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 12,
       crossAxisSpacing: 12,
-      childAspectRatio: 1.6,
+      childAspectRatio: isCompactWidth ? 1.26 : 1.38,
       children: HealthMetricType.values.map((type) {
         final diagnostic =
             diagnosticsByType[type] ??
@@ -731,16 +709,20 @@ class _DiagnosticsGrid extends StatelessWidget {
               rowsFallback: 0,
             );
 
-        return _SensorCard(diagnostic: diagnostic);
+        return _SensorCard(
+          diagnostic: diagnostic,
+          lastUpdatedAt: latestByType[type],
+        );
       }).toList(),
     );
   }
 }
 
 class _SensorCard extends StatelessWidget {
-  const _SensorCard({required this.diagnostic});
+  const _SensorCard({required this.diagnostic, this.lastUpdatedAt});
 
   final HealthSensorDiagnosticEntity diagnostic;
+  final DateTime? lastUpdatedAt;
 
   @override
   Widget build(BuildContext context) {
@@ -843,10 +825,28 @@ class _SensorCard extends StatelessWidget {
               ],
             ),
 
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                _lastUpdatedLabel(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Colors.grey[700],
+                  fontWeight: FontWeight.w600,
+                  fontSize: 8.5,
+                ),
+              ),
+            ),
+
             // Status Indicator
             if (!hasData)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: Colors.orange.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(4),
@@ -856,7 +856,7 @@ class _SensorCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: Colors.orange[700],
                     fontWeight: FontWeight.w500,
-                    fontSize: 9,
+                    fontSize: 8.5,
                   ),
                 ),
               ),
@@ -903,6 +903,24 @@ class _SensorCard extends StatelessWidget {
       HealthMetricType.sleep => Colors.deepPurple,
       HealthMetricType.steps => Colors.blue,
     };
+  }
+
+  String _lastUpdatedLabel() {
+    if (lastUpdatedAt == null) {
+      return 'Update: belum ada payload';
+    }
+
+    final now = DateTime.now();
+    final diff = now.difference(lastUpdatedAt!);
+    final relative = diff.inMinutes < 1
+        ? 'baru saja'
+        : diff.inMinutes < 60
+        ? '${diff.inMinutes}m lalu'
+        : diff.inHours < 24
+        ? '${diff.inHours}j lalu'
+        : '${diff.inDays}h lalu';
+
+    return 'Update: ${DateFormat('HH:mm').format(lastUpdatedAt!)} ($relative)';
   }
 }
 
@@ -1119,60 +1137,21 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _DataListView extends StatelessWidget {
-  const _DataListView({required this.metrics, required this.isLiveModeEnabled});
+  const _DataListView({required this.metrics});
 
   final List<HealthMetricEntity> metrics;
-  final bool isLiveModeEnabled;
-
-  static const Duration _liveChartWindow = Duration(minutes: 5);
-  static const Set<HealthMetricType> _liveFocusMetrics = {
-    HealthMetricType.heartRate,
-    HealthMetricType.oxygenSaturation,
-    HealthMetricType.bodyTemperature,
-  };
-  static const List<HealthMetricType> _liveFocusOrder = [
-    HealthMetricType.heartRate,
-    HealthMetricType.oxygenSaturation,
-    HealthMetricType.bodyTemperature,
-  ];
 
   @override
   Widget build(BuildContext context) {
-    final sourceMetrics = isLiveModeEnabled
-        ? metrics
-              .where((metric) => _liveFocusMetrics.contains(metric.type))
-              .toList(growable: false)
-        : metrics;
-
     final grouped = <HealthMetricType, List<HealthMetricEntity>>{};
-    for (final metric in sourceMetrics) {
+    for (final metric in metrics) {
       grouped
           .putIfAbsent(metric.type, () => <HealthMetricEntity>[])
           .add(metric);
     }
 
     final entries = grouped.entries.toList(growable: false)
-      ..sort(
-        (a, b) => _metricSortOrder(a.key).compareTo(_metricSortOrder(b.key)),
-      );
-
-    if (entries.isEmpty && isLiveModeEnabled) {
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.blue.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.blue.withValues(alpha: 0.2)),
-        ),
-        child: Text(
-          'Live mode aktif, tapi data Heart Rate, SpO2, atau Suhu belum masuk. Coba ukur manual dari wearable lalu tunggu sinkron berikutnya.',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Colors.blue[900],
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
-    }
+      ..sort((a, b) => a.key.index.compareTo(b.key.index));
 
     return Column(
       children: [
@@ -1195,10 +1174,7 @@ class _DataListView extends StatelessWidget {
   }) {
     final sortedPoints = [...dataPoints]
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    final windowedPoints = isLiveModeEnabled
-        ? _filterLiveWindow(sortedPoints)
-        : sortedPoints;
-    final sampledPoints = _sampleSeries(windowedPoints);
+    final sampledPoints = _sampleSeries(sortedPoints);
     final latest = sortedPoints.last;
     final metricColor = _color(type);
     final metricLabel = _label(type);
@@ -1266,26 +1242,6 @@ class _DataListView extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (isLiveModeEnabled) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'LIVE 5m',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Colors.green[800],
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
             const SizedBox(height: 12),
@@ -1441,9 +1397,7 @@ class _DataListView extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              isLiveModeEnabled
-                  ? 'Window live: ${DateFormat('mm:ss').format(windowedPoints.first.timestamp)} - ${DateFormat('HH:mm:ss').format(windowedPoints.last.timestamp)} • source dominan: ${_dominantSource(windowedPoints)}'
-                  : 'Rentang: ${DateFormat('dd MMM HH:mm').format(sortedPoints.first.timestamp)} - ${DateFormat('dd MMM HH:mm').format(sortedPoints.last.timestamp)} • source dominan: ${_dominantSource(sortedPoints)}',
+              'Rentang: ${DateFormat('dd MMM HH:mm').format(sortedPoints.first.timestamp)} - ${DateFormat('dd MMM HH:mm').format(sortedPoints.last.timestamp)} • source dominan: ${_dominantSource(sortedPoints)}',
               style: Theme.of(
                 context,
               ).textTheme.labelSmall?.copyWith(color: Colors.grey[700]),
@@ -1494,31 +1448,6 @@ class _DataListView extends StatelessWidget {
     }
 
     return sampled;
-  }
-
-  List<HealthMetricEntity> _filterLiveWindow(List<HealthMetricEntity> points) {
-    if (points.isEmpty) {
-      return points;
-    }
-
-    final latestTimestamp = points.last.timestamp;
-    final windowStart = latestTimestamp.subtract(_liveChartWindow);
-    final filtered = points
-        .where((point) => !point.timestamp.isBefore(windowStart))
-        .toList(growable: false);
-
-    return filtered.isEmpty ? points : filtered;
-  }
-
-  int _metricSortOrder(HealthMetricType type) {
-    if (isLiveModeEnabled) {
-      final liveIndex = _liveFocusOrder.indexOf(type);
-      if (liveIndex >= 0) {
-        return liveIndex;
-      }
-    }
-
-    return type.index + 100;
   }
 
   double _yPadding(double minValue, double maxValue) {

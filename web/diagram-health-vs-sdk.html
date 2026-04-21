@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diagram Alur package health vs SDK native</title>
+  <meta name="description"
+    content="Perbandingan alur ambil data kesehatan pakai package health dan SDK native (FitCloud) dalam satu file HTML." />
+
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f4f6f8;
+      --ink: #10253c;
+      --muted: #4e647d;
+      --line: #d8e2f0;
+      --accent-health: #0e9c87;
+      --accent-sdk: #e67f22;
+      --accent-link: #0d6ab8;
+      --shadow: 0 14px 32px rgba(19, 46, 76, 0.13);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      color: var(--ink);
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 14px 34px;
+    }
+
+    .hero {
+      background: #ffffff;
+      color: var(--ink);
+      border-radius: 20px;
+      padding: 26px 22px;
+      box-shadow: none;
+      border: 1px solid var(--line);
+    }
+
+    .hero h1 {
+      margin: 0;
+      line-height: 1.2;
+      font-size: clamp(1.3rem, 2.5vw, 2rem);
+      letter-spacing: 0.2px;
+    }
+
+    .hero p {
+      margin: 10px 0 0;
+      line-height: 1.62;
+      color: var(--muted);
+    }
+
+    .chips {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      font-size: 0.82rem;
+      background: #f4f6f8;
+      border: 1px solid var(--line);
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+
+    .section {
+      margin-top: 18px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: none;
+    }
+
+    .card-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface-soft);
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .card-head p {
+      margin: 7px 0 0;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 0.88rem;
+    }
+
+    .card-health .card-head {
+      border-left: 6px solid var(--accent-health);
+    }
+
+    .card-sdk .card-head {
+      border-left: 6px solid var(--accent-sdk);
+    }
+
+    .diagram {
+      padding: 8px;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    .mermaid {
+      overflow-x: auto;
+      border: 1px solid #d8e2f0;
+      border-radius: 12px;
+      background: #ffffff;
+      padding: 6px;
+    }
+
+    .mermaid svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .details {
+      padding: 0 16px 16px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .details h3 {
+      margin: 2px 0;
+      font-size: 0.9rem;
+    }
+
+    .step-list {
+      margin: 0;
+      padding-left: 18px;
+      line-height: 1.58;
+      color: #273f58;
+      font-size: 0.87rem;
+    }
+
+    .step-list li+li {
+      margin-top: 6px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .info-box {
+      border: 1px solid var(--line);
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .info-box h4 {
+      margin: 0 0 6px;
+      font-size: 0.89rem;
+    }
+
+    .info-box ul {
+      margin: 0;
+      padding-left: 17px;
+      font-size: 0.88rem;
+      color: #304862;
+      line-height: 1.55;
+    }
+
+    .info-box li+li {
+      margin-top: 5px;
+    }
+
+    .compare {
+      margin-top: 4px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #ffffff;
+      font-size: 0.9rem;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px;
+      text-align: left;
+      vertical-align: top;
+      line-height: 1.5;
+    }
+
+    th {
+      background: #f4f6f8;
+      font-size: 0.84rem;
+      letter-spacing: 0.25px;
+      text-transform: uppercase;
+      color: #26415f;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .health-mark {
+      color: #087a69;
+      font-weight: 700;
+    }
+
+    .sdk-mark {
+      color: #cb6511;
+      font-weight: 700;
+    }
+
+    .note {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.6;
+    }
+
+    .section-label {
+      margin: 18px 2px 0;
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #20344a;
+    }
+
+    .desc-paragraph {
+      margin: 2px 0 0;
+      color: #2b425a;
+      font-size: 0.88rem;
+      line-height: 1.62;
+    }
+
+    a {
+      color: var(--accent-link);
+    }
+
+    @media (max-width: 860px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+
+      th,
+      td {
+        padding: 9px 8px;
+      }
+
+      .diagram {
+        max-width: 100%;
+      }
+    }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+
+      body {
+        background: #ffffff;
+      }
+
+      .container {
+        max-width: 100%;
+        padding: 0;
+      }
+
+      .card {
+        break-inside: avoid;
+      }
+
+      .diagram {
+        max-width: 84mm;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <header class="hero">
+      <h1>Diagram Terpisah: package health vs SDK native</h1>
+      <p>
+        Halaman ini berisi 2 diagram utama: alur data lewat <b>package health</b> dan alur data lewat
+        <b>SDK native wearable</b>. Setiap diagram dilengkapi penjelasan singkat agar cepat dipahami.
+      </p>
+      <div class="chips">
+        <span class="chip">Flutter + BLoC</span>
+        <span class="chip">Repository Pattern</span>
+        <span class="chip">Health Connect / HealthKit</span>
+        <span class="chip">Native Bridge (MethodChannel)</span>
+      </div>
+    </header>
+
+    <section class="section">
+      <article class="card card-health">
+        <div class="card-head">
+          <h2>1) Diagram Alur Menggunakan package health</h2>
+          <p>
+            Jalur resmi dari OS Health (Health Connect / HealthKit). Cocok untuk data riwayat dan lebih mudah dipakai
+            lintas perangkat.
+          </p>
+        </div>
+
+        <div class="section-label">Diagram alur</div>
+
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A[User buka halaman\nsinkronisasi] --> B[UI kirim event\nke HealthSyncBloc]
+            B --> C[Bloc panggil\nSyncHealthDataUseCase]
+            C --> D[UseCase panggil\nHealthRepositoryImpl]
+            D --> E[Repository cek\nkonfigurasi package health]
+            E --> F[Request permission READ\ntiap tipe metrik]
+            F --> G{Permission & SDK status OK?}
+            G -- Tidak --> H[Return failure state\n+ pesan instal/izin]
+            G -- Ya --> I[Read data dari\nHealth Connect / HealthKit]
+            I --> J[Map ke\nprimitive rows]
+            J --> K[Isolate: normalize\n+ dedup + sort]
+            K --> L[Map ke\nHealthMetricEntity]
+            L --> M[Bloc emit success\n+ update UI]
+
+            classDef health fill:#dff5ef,stroke:#14927f,stroke-width:1.3px,color:#0f3a33;
+            classDef fail fill:#fff0e8,stroke:#d46d18,stroke-width:1.2px,color:#5d2f0b;
+            class A,B,C,D,E,F,G,I,J,K,L,M health;
+            class H fail;
+          </div>
+        </div>
+
+        <div class="details">
+          <h3>Penjelasan Singkat Diagram</h3>
+          <p class="desc-paragraph">
+            Diagram ini menunjukkan alur standar dari UI ke BLoC, lalu ke use case dan repository sampai ke provider OS
+            health. Titik paling penting ada di izin akses data: jika izin gagal, alur berhenti dan sistem mengirim
+            status gagal. Jika izin berhasil, data dibaca, dirapikan (normalize dan dedup), lalu dikirim kembali ke UI.
+            Alur ini paling cocok untuk kebutuhan data riwayat yang stabil dan mudah dipakai lintas platform.
+          </p>
+
+          <div class="two-col">
+            <div class="info-box">
+              <h4>Kelebihan</h4>
+              <ul>
+                <li>Implementasi lintas platform lebih konsisten.</li>
+                <li>Cocok untuk data riwayat dan rangkuman jangka panjang.</li>
+                <li>Format data lebih rapi karena ikut standar OS health.</li>
+              </ul>
+            </div>
+            <div class="info-box">
+              <h4>Keterbatasan</h4>
+              <ul>
+                <li>Sangat bergantung pada izin dan ketersediaan provider OS.</li>
+                <li>Beberapa sensor bisa lama update jika wearable tidak rutin kirim data.</li>
+                <li>Untuk near-realtime, biasanya lebih lambat dibanding SDK native langsung.</li>
+                <li>Di perangkat tertentu, data SpO2, suhu, atau tidur bisa tidak tersedia sama sekali dari provider
+                  OS.</li>
+                <li>Nilai metrik bisa terbaca 0 kalau belum ada data baru di periode baca.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card card-sdk">
+        <div class="card-head">
+          <h2>2) Diagram Alur Menggunakan SDK Native Wearable (FitCloud)</h2>
+          <p>
+            Jalur native Android lewat MethodChannel untuk ambil data langsung dari SDK wearable,
+            termasuk mode realtime-only dan sync tambahan untuk sensor yang datanya jarang.
+          </p>
+        </div>
+
+        <div class="section-label">Diagram alur</div>
+
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A2[User berada di halaman\nmonitoring] --> B2[Bloc trigger auto\nrefresh periodik]
+            B2 --> C2[Repository tentukan mode request\nrealtimeOnly atau normal]
+            C2 --> D2[Repository invoke\nMethodChannel native]
+            D2 --> E2[MainActivity Kotlin terima\nendTime, lookback, realtimeOnly]
+            E2 --> F2[SDK cek koneksi device binding\ndan status sync]
+            F2 --> G2{realtimeOnly?}
+            G2 -- Ya --> H2[Ambil latest snapshot\n+ supplemental sparse sync]
+            G2 -- Tidak --> I2[Sync lebih lengkap\n+ collect metric history]
+            H2 --> J2[Map native payload ke\nstruktur metric Flutter]
+            I2 --> J2
+            J2 --> K2[Repository merge dengan\nmetric existing bila perlu]
+            K2 --> L2[Bloc emit success\n tanpa ganggu UX]
+
+            classDef sdk fill:#fff2e7,stroke:#da741e,stroke-width:1.3px,color:#5a300a;
+            classDef decision fill:#eef5ff,stroke:#4b74a5,stroke-width:1.2px,color:#173455;
+            class A2,B2,C2,D2,E2,F2,H2,I2,J2,K2,L2 sdk;
+            class G2 decision;
+          </div>
+        </div>
+
+        <div class="details">
+          <h3>Penjelasan Singkat Diagram</h3>
+          <p class="desc-paragraph">
+            Diagram ini menunjukkan jalur cepat native untuk pembaruan data periodik saat halaman monitoring aktif.
+            Data dikirim dari Flutter ke Kotlin lewat MethodChannel, lalu SDK membaca data wearable secara langsung.
+            Pada mode realtimeOnly, proses dibuat lebih ringan dengan mengambil snapshot terbaru dan menambah sync
+            tertentu jika dibutuhkan. Hasil dari native kemudian digabung ke data yang sudah ada agar UI tetap stabil
+            dan tidak sering kosong.
+          </p>
+
+          <div class="two-col">
+            <div class="info-box">
+              <h4>Kelebihan</h4>
+              <ul>
+                <li>Respons lebih cepat untuk monitoring near-realtime.</li>
+                <li>Bisa akses fitur khusus SDK wearable (snapshot terbaru, mode sync).</li>
+                <li>Lebih fleksibel untuk sensor yang datanya jarang lewat strategi fallback native.</li>
+              </ul>
+            </div>
+            <div class="info-box">
+              <h4>Keterbatasan</h4>
+              <ul>
+                <li>Lebih spesifik ke platform (Android native bridge).</li>
+                <li>Bergantung pada kemampuan firmware dan kualitas koneksi wearable.</li>
+                <li>Butuh pengaturan tambahan supaya refresh periodik tidak boros baterai.</li>
+                <li>Tidak semua model wearable membuka semua sensor lewat SDK; sebagian metrik bisa tidak pernah
+                  terisi.</li>
+                <li>Nilai 0 berulang masih bisa terjadi kalau sinkronisasi tidak membawa sampel baru dari
+                  device.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>3) Ringkasan Kapan Pakai Masing-Masing</h2>
+          <p>
+            Diagram ringkas dalam bentuk tabel keputusan: kapan pakai package health, kapan pakai SDK native.
+          </p>
+        </div>
+
+        <div class="details">
+          <h3>Cara Baca Ringkasan</h3>
+          <p class="desc-paragraph">
+            Bagian ini adalah ringkasan cepat untuk memilih jalur yang tepat. Kolom Kebutuhan berisi skenario yang ingin
+            dicapai, kolom Rekomendasi Jalur menunjukkan pendekatan yang disarankan, dan kolom Alasan Teknis
+            menjelaskan alasan pemilihannya secara singkat.
+          </p>
+          <div class="compare">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kebutuhan</th>
+                  <th>Rekomendasi Jalur</th>
+                  <th>Alasan Teknis</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Riwayat data harian / mingguan</td>
+                  <td><span class="health-mark">package health</span></td>
+                  <td>Lebih stabil untuk data riwayat yang terstruktur dari provider OS.</td>
+                </tr>
+                <tr>
+                  <td>Monitoring cepat dekat realtime</td>
+                  <td><span class="sdk-mark">SDK native</span></td>
+                  <td>Jalur native biasanya bisa ambil snapshot terbaru lebih cepat.</td>
+                </tr>
+                <tr>
+                  <td>Sensor sparse (SpO2, suhu, tidur)</td>
+                  <td><span class="sdk-mark">SDK native + fallback merge</span></td>
+                  <td>Data sering muncul per sesi/manual, jalur native bisa bantu tambah payload.</td>
+                </tr>
+                <tr>
+                  <td>Portabilitas lintas platform</td>
+                  <td><span class="health-mark">package health</span></td>
+                  <td>Mengikuti lapisan abstraksi Flutter yang lebih portable.</td>
+                </tr>
+                <tr>
+                  <td>Reliability produksi</td>
+                  <td><span class="health-mark">Hybrid (health + sdk)</span></td>
+                  <td>Gabungkan riwayat dari OS dan realtime native untuk hasil lebih stabil.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">
+            Saran implementasi: pakai jalur <b>hybrid</b> sebagai default. package health dipakai untuk data riwayat dan
+            kompatibilitas, SDK native dipakai untuk update cepat atau saat metrik yang jarang muncul perlu dibantu.
+          </p>
+          <p class="note">
+            Catatan keterbatasan saat ini: beberapa metrik bisa <b>tidak bisa diambil</b> (tidak didukung provider/
+            firmware) atau terbaca <b>0 berulang</b> saat wearable belum mengirim sampel baru di periode refresh.
+          </p>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+    mermaid.initialize({
+      startOnLoad: true,
+      securityLevel: 'loose',
+      theme: 'base',
+      flowchart: {
+        nodeSpacing: 24,
+        rankSpacing: 26,
+      },
+      themeVariables: {
+        primaryColor: '#ffffff',
+        primaryTextColor: '#10253c',
+        primaryBorderColor: '#6f7f91',
+        lineColor: '#5a6878',
+        secondaryColor: '#f4f6f8',
+        tertiaryColor: '#ffffff',
+        fontFamily: 'Arial, Helvetica, sans-serif',
+        fontSize: '13px'
+      }
+    });
+  </script>
+</body>
+
+</html>
