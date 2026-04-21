@@ -11,13 +11,15 @@ final class HealthSyncRequested extends HealthSyncEvent {
   const HealthSyncRequested({
     this.endTime,
     this.lookback = const Duration(hours: 24),
+    this.backgroundRefresh = false,
   });
 
   final DateTime? endTime;
   final Duration lookback;
+  final bool backgroundRefresh;
 
   @override
-  List<Object?> get props => [endTime, lookback];
+  List<Object?> get props => [endTime, lookback, backgroundRefresh];
 }
 
 final class HealthSyncReset extends HealthSyncEvent {
@@ -26,4 +28,13 @@ final class HealthSyncReset extends HealthSyncEvent {
 
 final class HealthConnectInstallRequested extends HealthSyncEvent {
   const HealthConnectInstallRequested();
+}
+
+final class HealthLiveModeToggled extends HealthSyncEvent {
+  const HealthLiveModeToggled({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
 }

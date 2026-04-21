@@ -11,7 +11,11 @@ import com.topstep.fitcloud.sdk.v2.FcConnector
 import com.topstep.fitcloud.sdk.v2.FcSDK
 import com.topstep.fitcloud.sdk.v2.features.FcDataFeature
 import com.topstep.fitcloud.sdk.v2.features.FcSettingsFeature
+import com.topstep.fitcloud.sdk.v2.model.data.FcBloodPressureData
+import com.topstep.fitcloud.sdk.v2.model.data.FcBloodPressureMeasureData
+import com.topstep.fitcloud.sdk.v2.model.data.FcHeartRateData
 import com.topstep.fitcloud.sdk.v2.model.data.FcOxygenData
+import com.topstep.fitcloud.sdk.v2.model.data.FcStepData
 import com.topstep.fitcloud.sdk.v2.model.data.FcSleepData
 import com.topstep.fitcloud.sdk.v2.model.data.FcSleepItem
 import com.topstep.fitcloud.sdk.v2.model.data.FcSyncData
@@ -42,6 +46,7 @@ class MainActivity : FlutterFragmentActivity() {
 		private const val CONNECT_RECOVERY_WAIT_SECONDS = 20L
 		private const val SCAN_DURATION_SECONDS = 8L
 		private const val MAX_CONNECT_CANDIDATES = 2
+		private const val REALTIME_SPARSE_SYNC_MIN_INTERVAL_SECONDS = 90L
 		private const val DEFAULT_SEX_IS_MALE = true
 		private const val DEFAULT_AGE = 30
 		private const val DEFAULT_HEIGHT_CM = 170f
@@ -58,6 +63,7 @@ class MainActivity : FlutterFragmentActivity() {
 
 	private val ioExecutor = Executors.newSingleThreadExecutor()
 	private var pendingBlePermissionResult: MethodChannel.Result? = null
+	private var lastRealtimeSparseSyncAtMillis: Long = 0L
 
 	override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
 		super.configureFlutterEngine(flutterEngine)
@@ -160,10 +166,11 @@ class MainActivity : FlutterFragmentActivity() {
 		val startTimeMillis = (call.argument<Number>("startTimeMillis") ?: 0L).toLong()
 		val endTimeMillis =
 			(call.argument<Number>("endTimeMillis") ?: System.currentTimeMillis()).toLong()
+		val realtimeOnly = call.argument<Boolean>("realtimeOnly") == true
 
 		ioExecutor.execute {
 			try {
-				val payload = fetchNativeMetricsFallback(startTimeMillis, endTimeMillis)
+				val payload = fetchNativeMetricsFallback(startTimeMillis, endTimeMillis, realtimeOnly)
 				runOnUiThread {
 					result.success(payload)
 				}
@@ -182,6 +189,7 @@ class MainActivity : FlutterFragmentActivity() {
 	private fun fetchNativeMetricsFallback(
 		startTimeMillis: Long,
 		endTimeMillis: Long,
+		realtimeOnly: Boolean,
 	): Map<String, Any> {
 		val app = application as? HealthDataApplication
 		if (app == null) {
@@ -228,13 +236,24 @@ class MainActivity : FlutterFragmentActivity() {
 			errors = errors,
 		)
 
-		collectSyncedHealthData(
-			dataFeature = dataFeature,
-			startTimeMillis = startTimeMillis,
-			endTimeMillis = endTimeMillis,
-			metricRows = metricRows,
-			errors = errors,
-		)
+		if (!realtimeOnly) {
+			collectSyncedHealthData(
+				dataFeature = dataFeature,
+				startTimeMillis = startTimeMillis,
+				endTimeMillis = endTimeMillis,
+				metricRows = metricRows,
+				errors = errors,
+			)
+		} else {
+			errors.add("Realtime mode: sync berat dilewati, mencoba sync ringan SpO2/suhu")
+			collectRealtimeSupplementalData(
+				dataFeature = dataFeature,
+				startTimeMillis = startTimeMillis,
+				endTimeMillis = endTimeMillis,
+				metricRows = metricRows,
+				errors = errors,
+			)
+		}
 
 		if (!hasMetricRow(metricRows, "body_temperature") || !hasMetricRow(metricRows, "oxygen_saturation")) {
 			errors.add("Metrik latest belum lengkap, requestLatestHealthData ulang setelah sync")
@@ -258,6 +277,50 @@ class MainActivity : FlutterFragmentActivity() {
 			"metrics" to deduplicatedMetrics,
 			"errors" to errors,
 		)
+	}
+
+	private fun collectRealtimeSupplementalData(
+		dataFeature: FcDataFeature,
+		startTimeMillis: Long,
+		endTimeMillis: Long,
+		metricRows: MutableList<Map<String, Any>>,
+		errors: MutableList<String>,
+	) {
+		val now = System.currentTimeMillis()
+		val throttleMillis = REALTIME_SPARSE_SYNC_MIN_INTERVAL_SECONDS * 1000L
+		if (now - lastRealtimeSparseSyncAtMillis < throttleMillis) {
+			errors.add("Realtime sparse sync dilewati karena throttle ${REALTIME_SPARSE_SYNC_MIN_INTERVAL_SECONDS}s")
+			return
+		}
+
+		lastRealtimeSparseSyncAtMillis = now
+
+		val sparseTypes = intArrayOf(
+			FcSyncDataType.OXYGEN,
+			FcSyncDataType.OXYGEN_MEASURE,
+			FcSyncDataType.TEMPERATURE,
+			FcSyncDataType.TEMPERATURE_MEASURE,
+		)
+
+		for (syncType in sparseTypes) {
+			try {
+				val packet = dataFeature
+					.syncItem(syncType)
+					.timeout(20, TimeUnit.SECONDS)
+					.blockingGet()
+
+				val added = collectSyncDataPacket(
+					syncData = packet,
+					startTimeMillis = startTimeMillis,
+					endTimeMillis = endTimeMillis,
+					metricRows = metricRows,
+				)
+
+				errors.add("realtime syncItem($syncType/${syncTypeName(syncType)}) added=$added")
+			} catch (error: Throwable) {
+				errors.add("realtime syncItem($syncType/${syncTypeName(syncType)}) gagal: ${error.message ?: error.javaClass.simpleName}")
+			}
+		}
 	}
 
 	private fun ensureConnectorConnected(
@@ -631,6 +694,36 @@ class MainActivity : FlutterFragmentActivity() {
 					source = SOURCE_LATEST,
 				)
 			}
+
+			if (latest.heartRate > 0) {
+				addMetricRow(
+					metricRows = metricRows,
+					type = "heart_rate",
+					value = latest.heartRate.toDouble(),
+					timestampMillis = endTimeMillis,
+					source = SOURCE_LATEST,
+				)
+			}
+
+			if (latest.systolicPressure > 0) {
+				addMetricRow(
+					metricRows = metricRows,
+					type = "blood_pressure",
+					value = latest.systolicPressure.toDouble(),
+					timestampMillis = endTimeMillis,
+					source = SOURCE_LATEST,
+				)
+			}
+
+			if (latest.diastolicPressure > 0) {
+				addMetricRow(
+					metricRows = metricRows,
+					type = "blood_pressure",
+					value = latest.diastolicPressure.toDouble(),
+					timestampMillis = endTimeMillis,
+					source = SOURCE_LATEST,
+				)
+			}
 		} catch (error: Throwable) {
 			errors.add("requestLatestHealthData gagal: ${error.message ?: error.javaClass.simpleName}")
 		}
@@ -644,6 +737,12 @@ class MainActivity : FlutterFragmentActivity() {
 		errors: MutableList<String>,
 	) {
 		val syncTypes = intArrayOf(
+			FcSyncDataType.STEP,
+			FcSyncDataType.TODAY_TOTAL_DATA,
+			FcSyncDataType.HEART_RATE,
+			FcSyncDataType.HEART_RATE_MEASURE,
+			FcSyncDataType.BLOOD_PRESSURE,
+			FcSyncDataType.BLOOD_PRESSURE_MEASURE,
 			FcSyncDataType.TEMPERATURE,
 			FcSyncDataType.TEMPERATURE_MEASURE,
 			FcSyncDataType.OXYGEN,
@@ -743,6 +842,27 @@ class MainActivity : FlutterFragmentActivity() {
 	): Int {
 		val beforeSize = metricRows.size
 
+		collectStepData(
+			syncData = syncData,
+			startTimeMillis = startTimeMillis,
+			endTimeMillis = endTimeMillis,
+			metricRows = metricRows,
+		)
+
+		collectHeartRateData(
+			syncData = syncData,
+			startTimeMillis = startTimeMillis,
+			endTimeMillis = endTimeMillis,
+			metricRows = metricRows,
+		)
+
+		collectBloodPressureData(
+			syncData = syncData,
+			startTimeMillis = startTimeMillis,
+			endTimeMillis = endTimeMillis,
+			metricRows = metricRows,
+		)
+
 		collectTemperatureData(
 			syncData = syncData,
 			startTimeMillis = startTimeMillis,
@@ -771,7 +891,138 @@ class MainActivity : FlutterFragmentActivity() {
 			metricRows = metricRows,
 		)
 
+		collectTodayTotalData(
+			syncData = syncData,
+			startTimeMillis = startTimeMillis,
+			endTimeMillis = endTimeMillis,
+			metricRows = metricRows,
+		)
+
 		return metricRows.size - beforeSize
+	}
+
+	private fun collectStepData(
+		syncData: FcSyncData,
+		startTimeMillis: Long,
+		endTimeMillis: Long,
+		metricRows: MutableList<Map<String, Any>>,
+	) {
+		val stepRows = mutableListOf<FcStepData>()
+		runCatching {
+			stepRows.addAll(syncData.toStep().orEmpty())
+		}
+
+		for (item in stepRows) {
+			val timestamp = normalizeTimestamp(item.timestamp)
+			if (!isWithinRange(timestamp, startTimeMillis, endTimeMillis)) {
+				continue
+			}
+
+			addMetricRow(
+				metricRows = metricRows,
+				type = "steps",
+				value = item.step.toDouble(),
+				timestampMillis = timestamp,
+				source = SOURCE_SYNC,
+			)
+
+			if (item.distance > 0f) {
+				addMetricRow(
+					metricRows = metricRows,
+					type = "distance",
+					value = item.distance.toDouble() * 1000.0,
+					timestampMillis = timestamp,
+					source = SOURCE_SYNC,
+				)
+			}
+		}
+	}
+
+	private fun collectHeartRateData(
+		syncData: FcSyncData,
+		startTimeMillis: Long,
+		endTimeMillis: Long,
+		metricRows: MutableList<Map<String, Any>>,
+	) {
+		val heartRateRows = mutableListOf<FcHeartRateData>()
+		runCatching {
+			heartRateRows.addAll(syncData.toHeartRate().orEmpty())
+		}
+
+		for (item in heartRateRows) {
+			val timestamp = normalizeTimestamp(item.timestamp)
+			if (!isWithinRange(timestamp, startTimeMillis, endTimeMillis)) {
+				continue
+			}
+
+			addMetricRow(
+				metricRows = metricRows,
+				type = "heart_rate",
+				value = item.heartRate.toDouble(),
+				timestampMillis = timestamp,
+				source = SOURCE_SYNC,
+			)
+		}
+	}
+
+	private fun collectBloodPressureData(
+		syncData: FcSyncData,
+		startTimeMillis: Long,
+		endTimeMillis: Long,
+		metricRows: MutableList<Map<String, Any>>,
+	) {
+		val bloodPressureRows = mutableListOf<FcBloodPressureData>()
+		val bloodPressureMeasureRows = mutableListOf<FcBloodPressureMeasureData>()
+		runCatching {
+			bloodPressureRows.addAll(syncData.toBloodPressure().orEmpty())
+		}
+		runCatching {
+			bloodPressureMeasureRows.addAll(syncData.toBloodPressureMeasure().orEmpty())
+		}
+
+		for (item in bloodPressureRows) {
+			val timestamp = normalizeTimestamp(item.timestamp)
+			if (!isWithinRange(timestamp, startTimeMillis, endTimeMillis)) {
+				continue
+			}
+
+			addMetricRow(
+				metricRows = metricRows,
+				type = "blood_pressure",
+				value = item.sbp.toDouble(),
+				timestampMillis = timestamp,
+				source = SOURCE_SYNC,
+			)
+			addMetricRow(
+				metricRows = metricRows,
+				type = "blood_pressure",
+				value = item.dbp.toDouble(),
+				timestampMillis = timestamp,
+				source = SOURCE_SYNC,
+			)
+		}
+
+		for (item in bloodPressureMeasureRows) {
+			val timestamp = normalizeTimestamp(item.timestamp)
+			if (!isWithinRange(timestamp, startTimeMillis, endTimeMillis)) {
+				continue
+			}
+
+			addMetricRow(
+				metricRows = metricRows,
+				type = "blood_pressure",
+				value = item.sbp.toDouble(),
+				timestampMillis = timestamp,
+				source = SOURCE_SYNC,
+			)
+			addMetricRow(
+				metricRows = metricRows,
+				type = "blood_pressure",
+				value = item.dbp.toDouble(),
+				timestampMillis = timestamp,
+				source = SOURCE_SYNC,
+			)
+		}
 	}
 
 	private fun collectTemperatureData(
@@ -912,6 +1163,56 @@ class MainActivity : FlutterFragmentActivity() {
 			timestampMillis = timestamp,
 			source = SOURCE_SYNC,
 		)
+	}
+
+	private fun collectTodayTotalData(
+		syncData: FcSyncData,
+		startTimeMillis: Long,
+		endTimeMillis: Long,
+		metricRows: MutableList<Map<String, Any>>,
+	) {
+		val todayTotal: FcTodayTotalData = runCatching {
+			syncData.toTodayTotal()
+		}.getOrNull() ?: return
+
+		var timestamp = normalizeTimestamp(todayTotal.timestamp)
+		if (timestamp <= 0L) {
+			timestamp = endTimeMillis
+		}
+
+		if (!isWithinRange(timestamp, startTimeMillis, endTimeMillis)) {
+			timestamp = endTimeMillis
+		}
+
+		if (todayTotal.step > 0) {
+			addMetricRow(
+				metricRows = metricRows,
+				type = "steps",
+				value = todayTotal.step.toDouble(),
+				timestampMillis = timestamp,
+				source = SOURCE_SYNC,
+			)
+		}
+
+		if (todayTotal.distance > 0) {
+			addMetricRow(
+				metricRows = metricRows,
+				type = "distance",
+				value = todayTotal.distance.toDouble(),
+				timestampMillis = timestamp,
+				source = SOURCE_SYNC,
+			)
+		}
+
+		if (todayTotal.heartRate > 0) {
+			addMetricRow(
+				metricRows = metricRows,
+				type = "heart_rate",
+				value = todayTotal.heartRate.toDouble(),
+				timestampMillis = timestamp,
+				source = SOURCE_SYNC,
+			)
+		}
 	}
 
 	private fun calculateSleepMinutes(

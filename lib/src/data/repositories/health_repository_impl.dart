@@ -26,6 +26,16 @@ class HealthRepositoryImpl implements IHealthRepository {
   List<HealthSensorDiagnosticEntity> _lastDiagnostics = const [];
 
   static const Set<HealthMetricType> _nativeFallbackMetrics = {
+    HealthMetricType.bloodPressure,
+    HealthMetricType.bodyTemperature,
+    HealthMetricType.oxygenSaturation,
+    HealthMetricType.distance,
+    HealthMetricType.heartRate,
+    HealthMetricType.sleep,
+    HealthMetricType.steps,
+  };
+
+  static const Set<HealthMetricType> _nativePrioritySparseMetrics = {
     HealthMetricType.bodyTemperature,
     HealthMetricType.oxygenSaturation,
     HealthMetricType.sleep,
@@ -101,6 +111,8 @@ class HealthRepositoryImpl implements IHealthRepository {
   static const Duration _sparseMetricsFallbackLookback = Duration(days: 30);
   static const Duration _sparseMetricsExtendedLookback = Duration(days: 180);
   static const Duration _sparseMetricsMaxLookback = Duration(days: 365 * 3);
+  static const Duration _nativeRealtimeThreshold = Duration(minutes: 15);
+  static const Duration _nativeRealtimeSparseLookback = Duration(hours: 6);
 
   @override
   Future<List<HealthMetricEntity>> fetchLast24HoursMetrics({
@@ -111,6 +123,8 @@ class HealthRepositoryImpl implements IHealthRepository {
 
     final now = endTime ?? DateTime.now();
     final from = now.subtract(lookback);
+    final isNativeRealtimeRequest =
+        Platform.isAndroid && lookback <= _nativeRealtimeThreshold;
 
     final grantedTypes = await _requestPermissions();
     final permissionByMetric = {
@@ -130,7 +144,9 @@ class HealthRepositoryImpl implements IHealthRepository {
       }
     }
 
-    if (grantedTypes.isEmpty) {
+    final hasHealthPermissions = grantedTypes.isNotEmpty;
+
+    if (!hasHealthPermissions && !Platform.isAndroid) {
       _lastDiagnostics = _buildDiagnostics(
         permissionByMetric: permissionByMetric,
         rows24hByMetric: rows24hByMetric,
@@ -138,6 +154,12 @@ class HealthRepositoryImpl implements IHealthRepository {
       );
       throw const PermissionDeniedFailure(
         'Tidak ada permission health data yang disetujui. Silakan izinkan minimal satu sensor (mis. Heart Rate atau Steps) di Health Connect.',
+      );
+    }
+
+    if (!hasHealthPermissions && Platform.isAndroid) {
+      debugPrint(
+        '[HealthRepo] Permission Health Connect kosong, lanjutkan dengan fallback native FitCloud.',
       );
     }
 
@@ -160,6 +182,12 @@ class HealthRepositoryImpl implements IHealthRepository {
       );
 
       for (final type in grantedTypes) {
+        if (isNativeRealtimeRequest) {
+          // Realtime mode uses direct native FitCloud snapshots instead of
+          // waiting for Health Connect batch writes from third-party apps.
+          continue;
+        }
+
         try {
           final typedPoints24h = await _health.getHealthDataFromTypes(
             startTime: from,
@@ -261,8 +289,11 @@ class HealthRepositoryImpl implements IHealthRepository {
       );
 
       final nativeFallbackRows = await _fetchNativeFitCloudFallback(
-        startTime: now.subtract(_sparseMetricsMaxLookback),
+        startTime: isNativeRealtimeRequest
+            ? now.subtract(_nativeRealtimeSparseLookback)
+            : now.subtract(_sparseMetricsMaxLookback),
         endTime: now,
+        realtimeOnly: isNativeRealtimeRequest,
         permissionByMetric: permissionByMetric,
         usableHealthConnectRowsByMetric: usableHealthConnectRowsByMetric,
         rowsFallbackByMetric: rowsFallbackByMetric,
@@ -271,6 +302,17 @@ class HealthRepositoryImpl implements IHealthRepository {
       if (nativeFallbackRows.isNotEmpty) {
         debugPrint(
           '[HealthRepo] Native fallback FitCloud menambah ${nativeFallbackRows.length} rows',
+        );
+      }
+
+      if (!hasHealthPermissions && nativeFallbackRows.isEmpty) {
+        _lastDiagnostics = _buildDiagnostics(
+          permissionByMetric: permissionByMetric,
+          rows24hByMetric: rows24hByMetric,
+          rowsFallbackByMetric: rowsFallbackByMetric,
+        );
+        throw const PermissionDeniedFailure(
+          'Permission Health Connect belum diberikan dan fallback native FitCloud belum mengembalikan data.',
         );
       }
 
@@ -544,13 +586,10 @@ class HealthRepositoryImpl implements IHealthRepository {
     required Map<HealthMetricType, int> usableHealthConnectRowsByMetric,
   }) {
     for (final metricType in _nativeFallbackMetrics) {
-      if (!(permissionByMetric[metricType] ?? false)) {
-        continue;
-      }
-
       final totalUsableRows = usableHealthConnectRowsByMetric[metricType] ?? 0;
 
-      if (totalUsableRows == 0) {
+      if (totalUsableRows == 0 ||
+          _nativePrioritySparseMetrics.contains(metricType)) {
         return true;
       }
     }
@@ -561,6 +600,7 @@ class HealthRepositoryImpl implements IHealthRepository {
   Future<List<Map<String, Object?>>> _fetchNativeFitCloudFallback({
     required DateTime startTime,
     required DateTime endTime,
+    required bool realtimeOnly,
     required Map<HealthMetricType, bool> permissionByMetric,
     required Map<HealthMetricType, int> usableHealthConnectRowsByMetric,
     required Map<HealthMetricType, int> rowsFallbackByMetric,
@@ -585,6 +625,7 @@ class HealthRepositoryImpl implements IHealthRepository {
           .invokeMapMethod<String, dynamic>('fetchNativeMetricsFallback', {
             'startTimeMillis': startTime.millisecondsSinceEpoch,
             'endTimeMillis': endTime.millisecondsSinceEpoch,
+            'realtimeOnly': realtimeOnly,
           });
 
       if (response == null) {
@@ -642,7 +683,10 @@ class HealthRepositoryImpl implements IHealthRepository {
         final hasHealthConnectRows =
             (usableHealthConnectRowsByMetric[metricType] ?? 0) > 0;
 
-        if (hasHealthConnectRows) {
+        final shouldPreferNativeSparseData = _nativePrioritySparseMetrics
+            .contains(metricType);
+
+        if (hasHealthConnectRows && !shouldPreferNativeSparseData) {
           continue;
         }
 

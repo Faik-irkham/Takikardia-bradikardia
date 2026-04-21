@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+import '../../domain/entities/arrhythmia_warning_entity.dart';
 import '../../domain/entities/health_metric_entity.dart';
 import '../../domain/entities/health_sensor_diagnostic_entity.dart';
 import '../bloc/health_sync_bloc.dart';
@@ -77,14 +78,28 @@ class HealthSyncPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
 
+                  BlocBuilder<HealthSyncBloc, HealthSyncState>(
+                    builder: (context, state) {
+                      if (!state.arrhythmiaWarning.hasAlert) {
+                        return const SizedBox.shrink();
+                      }
+
+                      return _WarningCard(warning: state.arrhythmiaWarning);
+                    },
+                  ),
+
+                  const SizedBox(height: 24),
+
                   // Content Section
                   BlocBuilder<HealthSyncBloc, HealthSyncState>(
                     builder: (context, state) {
-                      if (state.status == HealthSyncStatus.loading) {
+                      if (state.status == HealthSyncStatus.loading &&
+                          state.metrics.isEmpty) {
                         return _LoadingState();
                       }
 
-                      if (state.status == HealthSyncStatus.failure) {
+                      if (state.status == HealthSyncStatus.failure &&
+                          state.metrics.isEmpty) {
                         return _FailureState(
                           errorMessage: state.errorMessage,
                           requiresInstall: state.requiresHealthConnectInstall,
@@ -96,33 +111,60 @@ class HealthSyncPage extends StatelessWidget {
                         );
                       }
 
+                      if (state.status == HealthSyncStatus.loading &&
+                          state.metrics.isNotEmpty) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Colors.blue.withValues(alpha: 0.2),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      state.isLiveModeEnabled
+                                          ? 'Memperbarui data realtime...'
+                                          : 'Memperbarui data terbaru...',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            _buildMetricsContent(context, state),
+                          ],
+                        );
+                      }
+
                       if (state.metrics.isEmpty &&
                           state.status == HealthSyncStatus.success) {
                         return _EmptyState();
                       }
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (state.diagnostics.isNotEmpty) ...[
-                            Text(
-                              'Status Sensor',
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 12),
-                            _DiagnosticsGrid(diagnostics: state.diagnostics),
-                            const SizedBox(height: 20),
-                            Text(
-                              'Grafik Tiap Sensor',
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 12),
-                            _DataListView(metrics: state.metrics),
-                          ] else
-                            _EmptyState(),
-                        ],
-                      );
+                      return _buildMetricsContent(context, state);
                     },
                   ),
                 ],
@@ -135,43 +177,251 @@ class HealthSyncPage extends StatelessWidget {
   }
 
   Widget _buildActionButtons(BuildContext context) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          flex: 3,
-          child: FilledButton.icon(
-            onPressed: () {
-              context.read<HealthSyncBloc>().add(const HealthSyncRequested());
-            },
-            icon: const Icon(Icons.cloud_sync),
-            label: const Text('Sinkron'),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              backgroundColor: Colors.blue[600],
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          flex: 1,
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Colors.red[400]!, Colors.red[600]!],
+        Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: FilledButton.icon(
+                onPressed: () {
+                  context.read<HealthSyncBloc>().add(
+                    const HealthSyncRequested(),
+                  );
+                },
+                icon: const Icon(Icons.cloud_sync),
+                label: const Text('Sinkron'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  backgroundColor: Colors.blue[600],
+                ),
               ),
-              borderRadius: BorderRadius.circular(8),
             ),
-            child: IconButton(
-              onPressed: () {
-                context.read<HealthSyncBloc>().add(const HealthSyncReset());
-              },
-              icon: const Icon(Icons.delete_sweep, color: Colors.white),
-              tooltip: 'Bersihkan data',
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: BlocBuilder<HealthSyncBloc, HealthSyncState>(
+                buildWhen: (previous, current) =>
+                    previous.isLiveModeEnabled != current.isLiveModeEnabled,
+                builder: (context, state) {
+                  final isEnabled = state.isLiveModeEnabled;
+                  return FilledButton.tonalIcon(
+                    onPressed: () {
+                      context.read<HealthSyncBloc>().add(
+                        HealthLiveModeToggled(enabled: !isEnabled),
+                      );
+                    },
+                    icon: Icon(isEnabled ? Icons.bolt : Icons.bolt_outlined),
+                    label: Text(isEnabled ? 'Live On' : 'Live Off'),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      backgroundColor: isEnabled
+                          ? Colors.green[600]
+                          : Colors.grey[200],
+                      foregroundColor: isEnabled
+                          ? Colors.white
+                          : Colors.grey[800],
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 1,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Colors.red[400]!, Colors.red[600]!],
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: IconButton(
+                  onPressed: () {
+                    context.read<HealthSyncBloc>().add(const HealthSyncReset());
+                  },
+                  icon: const Icon(Icons.delete_sweep, color: Colors.white),
+                  tooltip: 'Bersihkan data',
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Live mode memperbarui chart HR, SpO2, dan Suhu setiap 15 detik selama halaman terbuka.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
         ),
       ],
     );
+  }
+
+  Widget _buildMetricsContent(BuildContext context, HealthSyncState state) {
+    if (state.diagnostics.isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Status Sensor',
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          _DiagnosticsGrid(diagnostics: state.diagnostics),
+          const SizedBox(height: 20),
+          Text(
+            'Grafik Tiap Sensor',
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          _DataListView(
+            metrics: state.metrics,
+            isLiveModeEnabled: state.isLiveModeEnabled,
+          ),
+        ],
+      );
+    }
+
+    return _EmptyState();
+  }
+}
+
+class _WarningCard extends StatelessWidget {
+  const _WarningCard({required this.warning});
+
+  final ArrhythmiaWarningEntity warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final warningColor = _warningColor(warning.level);
+    final warningIcon = _warningIcon(warning.level);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            warningColor.withValues(alpha: 0.16),
+            warningColor.withValues(alpha: 0.06),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: warningColor.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: warningColor.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(warningIcon, color: warningColor, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Peringatan Dini Aritmia',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Colors.grey[700],
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      warning.title,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: warningColor,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            warning.message,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Colors.grey[900],
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          if (warning.reasons.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: warning.reasons
+                  .take(3)
+                  .map(
+                    (reason) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.75),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        reason,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Colors.grey[800],
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            'Jika Anda merasakan pusing, nyeri dada, sesak, atau lemas, hentikan aktivitas dan cari bantuan medis.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: Colors.grey[800]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _warningColor(ArrhythmiaWarningLevel level) {
+    return switch (level) {
+      ArrhythmiaWarningLevel.none => Colors.green,
+      ArrhythmiaWarningLevel.low => Colors.teal,
+      ArrhythmiaWarningLevel.elevated => Colors.orange,
+      ArrhythmiaWarningLevel.high => Colors.deepOrange,
+      ArrhythmiaWarningLevel.critical => Colors.red,
+    };
+  }
+
+  IconData _warningIcon(ArrhythmiaWarningLevel level) {
+    return switch (level) {
+      ArrhythmiaWarningLevel.none => Icons.check_circle,
+      ArrhythmiaWarningLevel.low => Icons.monitor_heart_outlined,
+      ArrhythmiaWarningLevel.elevated => Icons.warning_amber_outlined,
+      ArrhythmiaWarningLevel.high => Icons.report_problem_outlined,
+      ArrhythmiaWarningLevel.critical => Icons.emergency,
+    };
   }
 }
 
@@ -239,6 +489,30 @@ class _StatusCard extends StatelessWidget {
                               fontWeight: FontWeight.bold,
                             ),
                       ),
+                      if (state.isLiveModeEnabled) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.green.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: Colors.green.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Text(
+                            'Live aktif · refresh 15 detik',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: Colors.green[800],
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -302,6 +576,42 @@ class _StatusCard extends StatelessWidget {
                   ],
                 ),
               ),
+            if (state.status == HealthSyncStatus.success &&
+                state.errorMessage != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Colors.orange.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber,
+                      size: 16,
+                      color: Colors.orange[700],
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        state.errorMessage!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Colors.orange[900],
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -809,21 +1119,60 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _DataListView extends StatelessWidget {
-  const _DataListView({required this.metrics});
+  const _DataListView({required this.metrics, required this.isLiveModeEnabled});
 
   final List<HealthMetricEntity> metrics;
+  final bool isLiveModeEnabled;
+
+  static const Duration _liveChartWindow = Duration(minutes: 5);
+  static const Set<HealthMetricType> _liveFocusMetrics = {
+    HealthMetricType.heartRate,
+    HealthMetricType.oxygenSaturation,
+    HealthMetricType.bodyTemperature,
+  };
+  static const List<HealthMetricType> _liveFocusOrder = [
+    HealthMetricType.heartRate,
+    HealthMetricType.oxygenSaturation,
+    HealthMetricType.bodyTemperature,
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final sourceMetrics = isLiveModeEnabled
+        ? metrics
+              .where((metric) => _liveFocusMetrics.contains(metric.type))
+              .toList(growable: false)
+        : metrics;
+
     final grouped = <HealthMetricType, List<HealthMetricEntity>>{};
-    for (final metric in metrics) {
+    for (final metric in sourceMetrics) {
       grouped
           .putIfAbsent(metric.type, () => <HealthMetricEntity>[])
           .add(metric);
     }
 
     final entries = grouped.entries.toList(growable: false)
-      ..sort((a, b) => a.key.index.compareTo(b.key.index));
+      ..sort(
+        (a, b) => _metricSortOrder(a.key).compareTo(_metricSortOrder(b.key)),
+      );
+
+    if (entries.isEmpty && isLiveModeEnabled) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.blue.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.blue.withValues(alpha: 0.2)),
+        ),
+        child: Text(
+          'Live mode aktif, tapi data Heart Rate, SpO2, atau Suhu belum masuk. Coba ukur manual dari wearable lalu tunggu sinkron berikutnya.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Colors.blue[900],
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
 
     return Column(
       children: [
@@ -846,7 +1195,10 @@ class _DataListView extends StatelessWidget {
   }) {
     final sortedPoints = [...dataPoints]
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    final sampledPoints = _sampleSeries(sortedPoints);
+    final windowedPoints = isLiveModeEnabled
+        ? _filterLiveWindow(sortedPoints)
+        : sortedPoints;
+    final sampledPoints = _sampleSeries(windowedPoints);
     final latest = sortedPoints.last;
     final metricColor = _color(type);
     final metricLabel = _label(type);
@@ -914,6 +1266,26 @@ class _DataListView extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (isLiveModeEnabled) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'LIVE 5m',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Colors.green[800],
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 12),
@@ -1038,6 +1410,8 @@ class _DataListView extends StatelessWidget {
                     ),
                   ],
                 ),
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOutCubic,
               ),
             ),
             const SizedBox(height: 10),
@@ -1067,7 +1441,9 @@ class _DataListView extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Rentang: ${DateFormat('dd MMM HH:mm').format(sortedPoints.first.timestamp)} - ${DateFormat('dd MMM HH:mm').format(sortedPoints.last.timestamp)} • source dominan: ${_dominantSource(sortedPoints)}',
+              isLiveModeEnabled
+                  ? 'Window live: ${DateFormat('mm:ss').format(windowedPoints.first.timestamp)} - ${DateFormat('HH:mm:ss').format(windowedPoints.last.timestamp)} • source dominan: ${_dominantSource(windowedPoints)}'
+                  : 'Rentang: ${DateFormat('dd MMM HH:mm').format(sortedPoints.first.timestamp)} - ${DateFormat('dd MMM HH:mm').format(sortedPoints.last.timestamp)} • source dominan: ${_dominantSource(sortedPoints)}',
               style: Theme.of(
                 context,
               ).textTheme.labelSmall?.copyWith(color: Colors.grey[700]),
@@ -1118,6 +1494,31 @@ class _DataListView extends StatelessWidget {
     }
 
     return sampled;
+  }
+
+  List<HealthMetricEntity> _filterLiveWindow(List<HealthMetricEntity> points) {
+    if (points.isEmpty) {
+      return points;
+    }
+
+    final latestTimestamp = points.last.timestamp;
+    final windowStart = latestTimestamp.subtract(_liveChartWindow);
+    final filtered = points
+        .where((point) => !point.timestamp.isBefore(windowStart))
+        .toList(growable: false);
+
+    return filtered.isEmpty ? points : filtered;
+  }
+
+  int _metricSortOrder(HealthMetricType type) {
+    if (isLiveModeEnabled) {
+      final liveIndex = _liveFocusOrder.indexOf(type);
+      if (liveIndex >= 0) {
+        return liveIndex;
+      }
+    }
+
+    return type.index + 100;
   }
 
   double _yPadding(double minValue, double maxValue) {
