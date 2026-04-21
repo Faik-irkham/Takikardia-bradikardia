@@ -251,11 +251,20 @@ class HealthRepositoryImpl implements IHealthRepository {
       debugPrint('[HealthRepo] Total data points diambil: ${points.length}');
       _logSourceCoverage(points);
 
+      final healthConnectRows = points
+          .map((point) => _pointToPrimitiveMap(point))
+          .whereType<Map<String, Object?>>()
+          .toList(growable: false);
+
+      final usableHealthConnectRowsByMetric = _countUsableRowsByMetric(
+        healthConnectRows,
+      );
+
       final nativeFallbackRows = await _fetchNativeFitCloudFallback(
         startTime: now.subtract(_sparseMetricsMaxLookback),
         endTime: now,
         permissionByMetric: permissionByMetric,
-        rows24hByMetric: rows24hByMetric,
+        usableHealthConnectRowsByMetric: usableHealthConnectRowsByMetric,
         rowsFallbackByMetric: rowsFallbackByMetric,
       );
 
@@ -272,9 +281,7 @@ class HealthRepositoryImpl implements IHealthRepository {
       );
 
       final List<Map<String, Object?>> rawEntries = [
-        ...points
-            .map((point) => _pointToPrimitiveMap(point))
-            .whereType<Map<String, Object?>>(),
+        ...healthConnectRows,
         ...nativeFallbackRows,
       ];
 
@@ -346,11 +353,25 @@ class HealthRepositoryImpl implements IHealthRepository {
       for (final type in permissionTypes) {
         try {
           debugPrint('[HealthRepo] Meminta permission untuk: ${type.name}');
-          final granted = await _health.requestAuthorization(
+          final alreadyGranted = await _health.hasPermissions(
             [type],
             permissions: const [HealthDataAccess.READ],
           );
-          if (granted) {
+
+          if (alreadyGranted == true) {
+            final expandedTypes = _expandFetchTypes(type);
+            grantedTypes.addAll(expandedTypes);
+            debugPrint(
+              '[HealthRepo] ✓ Permission sudah aktif untuk ${type.name} → ${expandedTypes.map((t) => t.name).join(", ")}',
+            );
+            continue;
+          }
+
+          final requested = await _health.requestAuthorization(
+            [type],
+            permissions: const [HealthDataAccess.READ],
+          );
+          if (requested) {
             final expandedTypes = _expandFetchTypes(type);
             grantedTypes.addAll(expandedTypes);
             debugPrint(
@@ -520,19 +541,16 @@ class HealthRepositoryImpl implements IHealthRepository {
 
   bool _needsNativeFitCloudFallback({
     required Map<HealthMetricType, bool> permissionByMetric,
-    required Map<HealthMetricType, int> rows24hByMetric,
-    required Map<HealthMetricType, int> rowsFallbackByMetric,
+    required Map<HealthMetricType, int> usableHealthConnectRowsByMetric,
   }) {
     for (final metricType in _nativeFallbackMetrics) {
       if (!(permissionByMetric[metricType] ?? false)) {
         continue;
       }
 
-      final totalRows =
-          (rows24hByMetric[metricType] ?? 0) +
-          (rowsFallbackByMetric[metricType] ?? 0);
+      final totalUsableRows = usableHealthConnectRowsByMetric[metricType] ?? 0;
 
-      if (totalRows == 0) {
+      if (totalUsableRows == 0) {
         return true;
       }
     }
@@ -544,7 +562,7 @@ class HealthRepositoryImpl implements IHealthRepository {
     required DateTime startTime,
     required DateTime endTime,
     required Map<HealthMetricType, bool> permissionByMetric,
-    required Map<HealthMetricType, int> rows24hByMetric,
+    required Map<HealthMetricType, int> usableHealthConnectRowsByMetric,
     required Map<HealthMetricType, int> rowsFallbackByMetric,
   }) async {
     if (!Platform.isAndroid) {
@@ -553,8 +571,7 @@ class HealthRepositoryImpl implements IHealthRepository {
 
     if (!_needsNativeFitCloudFallback(
       permissionByMetric: permissionByMetric,
-      rows24hByMetric: rows24hByMetric,
-      rowsFallbackByMetric: rowsFallbackByMetric,
+      usableHealthConnectRowsByMetric: usableHealthConnectRowsByMetric,
     )) {
       return const [];
     }
@@ -623,9 +640,7 @@ class HealthRepositoryImpl implements IHealthRepository {
         }
 
         final hasHealthConnectRows =
-            (rows24hByMetric[metricType] ?? 0) +
-                (rowsFallbackByMetric[metricType] ?? 0) >
-            0;
+            (usableHealthConnectRowsByMetric[metricType] ?? 0) > 0;
 
         if (hasHealthConnectRows) {
           continue;
@@ -728,6 +743,25 @@ class HealthRepositoryImpl implements IHealthRepository {
         .toList(growable: false);
   }
 
+  Map<HealthMetricType, int> _countUsableRowsByMetric(
+    List<Map<String, Object?>> rows,
+  ) {
+    final rowsByMetric = {
+      for (final metricType in HealthMetricType.values) metricType: 0,
+    };
+
+    for (final row in rows) {
+      final type = _metricTypeFromKey((row['type'] ?? '').toString());
+      if (type == null) {
+        continue;
+      }
+
+      rowsByMetric[type] = (rowsByMetric[type] ?? 0) + 1;
+    }
+
+    return rowsByMetric;
+  }
+
   void _logSourceCoverage(List<HealthDataPoint> points) {
     if (points.isEmpty) {
       debugPrint('[HealthRepo] Ringkasan source: tidak ada data point');
@@ -773,7 +807,7 @@ class HealthRepositoryImpl implements IHealthRepository {
       return null;
     }
 
-    final value = _toDoubleValue(point.value);
+    final value = _resolveMetricValue(point, metricType);
     if (value == null) {
       return null;
     }
@@ -788,6 +822,68 @@ class HealthRepositoryImpl implements IHealthRepository {
       'type': _metricTypeKey(metricType),
       'source': source,
     };
+  }
+
+  double? _resolveMetricValue(
+    HealthDataPoint point,
+    HealthMetricType metricType,
+  ) {
+    if (metricType == HealthMetricType.sleep) {
+      final durationMinutes =
+          point.dateTo.difference(point.dateFrom).inMilliseconds /
+          Duration.millisecondsPerMinute;
+
+      if (!durationMinutes.isFinite || durationMinutes <= 0) {
+        return null;
+      }
+
+      return durationMinutes;
+    }
+
+    final rawValue = _toDoubleValue(point.value);
+    if (rawValue == null || !rawValue.isFinite) {
+      return null;
+    }
+
+    return switch (metricType) {
+      HealthMetricType.bodyTemperature => _normalizeBodyTemperature(rawValue),
+      HealthMetricType.oxygenSaturation => _normalizeOxygenSaturation(rawValue),
+      _ => rawValue,
+    };
+  }
+
+  double? _normalizeBodyTemperature(double rawValue) {
+    if (rawValue <= 0) {
+      return null;
+    }
+
+    var normalized = rawValue;
+    while (normalized > 80) {
+      normalized /= 10;
+    }
+
+    if (normalized < 20 || normalized > 45) {
+      return null;
+    }
+
+    return normalized;
+  }
+
+  double? _normalizeOxygenSaturation(double rawValue) {
+    if (rawValue <= 0) {
+      return null;
+    }
+
+    var normalized = rawValue;
+    if (normalized > 100) {
+      normalized = normalized <= 1000 ? normalized / 10 : normalized / 100;
+    }
+
+    if (normalized <= 0 || normalized > 100) {
+      return null;
+    }
+
+    return normalized;
   }
 
   HealthMetricType? _mapMetricType(HealthDataType type) {

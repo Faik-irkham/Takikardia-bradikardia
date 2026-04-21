@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -103,6 +106,14 @@ class HealthSyncPage extends StatelessWidget {
                           if (state.diagnostics.isNotEmpty) ...[
                             Text(
                               'Status Sensor',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 12),
+                            _DiagnosticsGrid(diagnostics: state.diagnostics),
+                            const SizedBox(height: 20),
+                            Text(
+                              'Grafik Tiap Sensor',
                               style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(fontWeight: FontWeight.bold),
                             ),
@@ -804,139 +815,371 @@ class _DataListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
-      itemCount: metrics.length,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemBuilder: (context, index) {
-        final metric = metrics[index];
-        final metricColor = _color(metric.type);
-        final metricIcon = _icon(metric.type);
-        final metricLabel = _label(metric.type);
+    final grouped = <HealthMetricType, List<HealthMetricEntity>>{};
+    for (final metric in metrics) {
+      grouped
+          .putIfAbsent(metric.type, () => <HealthMetricEntity>[])
+          .add(metric);
+    }
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  metricColor.withValues(alpha: 0.12),
-                  metricColor.withValues(alpha: 0.04),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: metricColor.withValues(alpha: 0.25),
-                width: 1,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  // Icon Container
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: metricColor.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(metricIcon, color: metricColor, size: 24),
+    final entries = grouped.entries.toList(growable: false)
+      ..sort((a, b) => a.key.index.compareTo(b.key.index));
+
+    return Column(
+      children: [
+        for (final entry in entries) ...[
+          _buildChartCard(
+            context: context,
+            type: entry.key,
+            dataPoints: entry.value,
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildChartCard({
+    required BuildContext context,
+    required HealthMetricType type,
+    required List<HealthMetricEntity> dataPoints,
+  }) {
+    final sortedPoints = [...dataPoints]
+      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    final sampledPoints = _sampleSeries(sortedPoints);
+    final latest = sortedPoints.last;
+    final metricColor = _color(type);
+    final metricLabel = _label(type);
+    final metricIcon = _icon(type);
+
+    final minValue = sampledPoints.map((point) => point.value).reduce(math.min);
+    final maxValue = sampledPoints.map((point) => point.value).reduce(math.max);
+    final yPadding = _yPadding(minValue, maxValue);
+    final minY = minValue - yPadding;
+    final maxY = maxValue + yPadding;
+
+    final spots = <FlSpot>[
+      for (var index = 0; index < sampledPoints.length; index++)
+        FlSpot(index.toDouble(), sampledPoints[index].value),
+    ];
+
+    final centerIndex = sampledPoints.length ~/ 2;
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            metricColor.withValues(alpha: 0.12),
+            metricColor.withValues(alpha: 0.04),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: metricColor.withValues(alpha: 0.2), width: 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: metricColor.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(width: 16),
-
-                  // Content
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          metricLabel,
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: Colors.grey[600],
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                        const SizedBox(height: 6),
-                        RichText(
-                          text: TextSpan(
-                            children: [
-                              TextSpan(
-                                text: metric.value.toStringAsFixed(2),
-                                style: Theme.of(context).textTheme.headlineSmall
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: metricColor,
-                                    ),
-                              ),
-                              TextSpan(
-                                text: _getUnit(metric.type),
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(
-                                      color: metricColor.withValues(alpha: 0.7),
-                                    ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Info Badges
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  child: Icon(metricIcon, color: metricColor, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: metricColor.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          DateFormat('HH:mm:ss').format(metric.timestamp),
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: metricColor,
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
+                      Text(
+                        metricLabel,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: metricColor.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          metric.source,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: metricColor,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 10,
-                              ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Latest: ${_formatValue(latest.value, type)}${_getUnit(type)}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: metricColor,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
                   ),
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 180,
+              child: LineChart(
+                LineChartData(
+                  minX: 0,
+                  maxX: (spots.length - 1).toDouble(),
+                  minY: minY,
+                  maxY: maxY,
+                  borderData: FlBorderData(show: false),
+                  gridData: FlGridData(
+                    show: true,
+                    drawVerticalLine: false,
+                    horizontalInterval: _leftAxisInterval(minY, maxY),
+                    getDrawingHorizontalLine: (value) {
+                      return FlLine(
+                        color: metricColor.withValues(alpha: 0.18),
+                        strokeWidth: 1,
+                      );
+                    },
+                  ),
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 26,
+                        interval: _bottomAxisInterval(sampledPoints.length),
+                        getTitlesWidget: (value, meta) {
+                          final pointIndex = value.round();
+                          if (pointIndex < 0 ||
+                              pointIndex >= sampledPoints.length) {
+                            return const SizedBox.shrink();
+                          }
+
+                          final shouldShow =
+                              pointIndex == 0 ||
+                              pointIndex == centerIndex ||
+                              pointIndex == sampledPoints.length - 1;
+                          if (!shouldShow) {
+                            return const SizedBox.shrink();
+                          }
+
+                          return SideTitleWidget(
+                            axisSide: meta.axisSide,
+                            child: Text(
+                              DateFormat(
+                                'HH:mm',
+                              ).format(sampledPoints[pointIndex].timestamp),
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    fontSize: 10,
+                                    color: Colors.grey[600],
+                                  ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 42,
+                        interval: _leftAxisInterval(minY, maxY),
+                        getTitlesWidget: (value, meta) {
+                          return SideTitleWidget(
+                            axisSide: meta.axisSide,
+                            child: Text(
+                              _compactAxisValue(value, type),
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    fontSize: 10,
+                                    color: Colors.grey[700],
+                                  ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  lineTouchData: LineTouchData(
+                    enabled: true,
+                    touchTooltipData: LineTouchTooltipData(
+                      getTooltipItems: (touchedSpots) {
+                        return touchedSpots.map((spot) {
+                          final pointIndex = spot.x.round().clamp(
+                            0,
+                            sampledPoints.length - 1,
+                          );
+                          final point = sampledPoints[pointIndex];
+                          return LineTooltipItem(
+                            '${DateFormat('dd MMM HH:mm').format(point.timestamp)}\n${_formatValue(point.value, type)}${_getUnit(type)}',
+                            const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          );
+                        }).toList();
+                      },
+                    ),
+                  ),
+                  lineBarsData: [
+                    LineChartBarData(
+                      spots: spots,
+                      isCurved: spots.length > 2,
+                      color: metricColor,
+                      barWidth: 3,
+                      isStrokeCapRound: true,
+                      dotData: FlDotData(show: spots.length <= 12),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        color: metricColor.withValues(alpha: 0.12),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _metaChip(
+                  context: context,
+                  label: 'Min',
+                  value: '${_formatValue(minValue, type)}${_getUnit(type)}',
+                  color: metricColor,
+                ),
+                _metaChip(
+                  context: context,
+                  label: 'Maks',
+                  value: '${_formatValue(maxValue, type)}${_getUnit(type)}',
+                  color: metricColor,
+                ),
+                _metaChip(
+                  context: context,
+                  label: 'Titik Data',
+                  value: sampledPoints.length.toString(),
+                  color: metricColor,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Rentang: ${DateFormat('dd MMM HH:mm').format(sortedPoints.first.timestamp)} - ${DateFormat('dd MMM HH:mm').format(sortedPoints.last.timestamp)} • source dominan: ${_dominantSource(sortedPoints)}',
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: Colors.grey[700]),
+            ),
+          ],
+        ),
+      ),
     );
+  }
+
+  Widget _metaChip({
+    required BuildContext context,
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        '$label: $value',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  List<HealthMetricEntity> _sampleSeries(List<HealthMetricEntity> points) {
+    const maxPoints = 48;
+    if (points.length <= maxPoints) {
+      return points;
+    }
+
+    final sampled = <HealthMetricEntity>[];
+    final seenIndexes = <int>{};
+    final lastIndex = points.length - 1;
+
+    for (var i = 0; i < maxPoints; i++) {
+      final index = (i * lastIndex / (maxPoints - 1)).round();
+      if (seenIndexes.add(index)) {
+        sampled.add(points[index]);
+      }
+    }
+
+    return sampled;
+  }
+
+  double _yPadding(double minValue, double maxValue) {
+    final span = (maxValue - minValue).abs();
+    if (span == 0) {
+      return (maxValue.abs() * 0.1).clamp(1.0, 10.0);
+    }
+
+    return (span * 0.2).clamp(0.5, 20.0);
+  }
+
+  double _leftAxisInterval(double minY, double maxY) {
+    final span = (maxY - minY).abs();
+    if (span <= 5) {
+      return 1;
+    }
+    if (span <= 20) {
+      return 2;
+    }
+    if (span <= 50) {
+      return 5;
+    }
+
+    return 10;
+  }
+
+  double _bottomAxisInterval(int length) {
+    if (length <= 2) {
+      return 1;
+    }
+    return (length - 1) / 2;
+  }
+
+  String _compactAxisValue(double value, HealthMetricType type) {
+    return _formatValue(value, type);
+  }
+
+  String _formatValue(double value, HealthMetricType type) {
+    final digits = switch (type) {
+      HealthMetricType.activeCalories => 1,
+      HealthMetricType.bloodPressure => 0,
+      HealthMetricType.bodyTemperature => 1,
+      HealthMetricType.distance => 0,
+      HealthMetricType.heartRate => 0,
+      HealthMetricType.oxygenSaturation => 1,
+      HealthMetricType.sleep => 0,
+      HealthMetricType.steps => 0,
+    };
+    return value.toStringAsFixed(digits);
+  }
+
+  String _dominantSource(List<HealthMetricEntity> points) {
+    final sourceCount = <String, int>{};
+    for (final point in points) {
+      sourceCount[point.source] = (sourceCount[point.source] ?? 0) + 1;
+    }
+
+    if (sourceCount.isEmpty) {
+      return 'unknown';
+    }
+
+    return sourceCount.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
   }
 
   String _getUnit(HealthMetricType type) {
