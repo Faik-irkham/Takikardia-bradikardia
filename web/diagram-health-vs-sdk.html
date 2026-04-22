@@ -322,8 +322,8 @@
         <div class="card-head">
           <h2>1) Diagram Alur Menggunakan package health</h2>
           <p>
-            Jalur resmi dari OS Health (Health Connect / HealthKit). Cocok untuk data riwayat dan lebih mudah dipakai
-            lintas perangkat.
+            Jalur utama dari OS Health (Health Connect / HealthKit) dengan fallback native jika data tertentu kosong.
+            Cocok untuk data riwayat, lalu dipadukan dengan jalur native agar hasil lebih stabil.
           </p>
         </div>
 
@@ -332,33 +332,46 @@
         <div class="diagram">
           <div class="mermaid">
             flowchart TD
-            A[User buka halaman\nsinkronisasi] --> B[UI kirim event\nke HealthSyncBloc]
+            A[Halaman monitoring\ndibuka] --> B[Bloc auto seed 24 jam\n+ timer refresh 15 detik]
             B --> C[Bloc panggil\nSyncHealthDataUseCase]
             C --> D[UseCase panggil\nHealthRepositoryImpl]
             D --> E[Repository cek\nkonfigurasi package health]
             E --> F[Request permission READ\ntiap tipe metrik]
-            F --> G{Permission & SDK status OK?}
-            G -- Tidak --> H[Return failure state\n+ pesan instal/izin]
-            G -- Ya --> I[Read data dari\nHealth Connect / HealthKit]
-            I --> J[Map ke\nprimitive rows]
-            J --> K[Isolate: normalize\n+ dedup + sort]
-            K --> L[Map ke\nHealthMetricEntity]
-            L --> M[Bloc emit success\n+ update UI]
+            F --> G{Permission dan SDK siap}
+            G -- Tidak Android --> H[Coba fallback native FitCloud]
+            G -- Tidak non Android --> X[Status gagal\n+ instruksi izin]
+            G -- Ya --> I[Read data dari\nHealth Connect atau HealthKit]
+            I --> J[Map rows dari\nHealth Connect]
+            J --> Q{Perlu fallback native\nuntuk sparse realtime}
+            Q -- Ya --> K[Ambil rows\nfallback native]
+            Q -- Tidak --> M[Isolate: normalize\n+ dedup + sort]
+            H --> K
+            K --> R{Ada rows native}
+            R -- Ya --> L[Gabung rows\nHealth + Native]
+            R -- Tidak --> S{Ada rows health\nyang bisa dipakai}
+            S -- Ya --> M
+            S -- Tidak --> X
+            L --> M
+            M --> N[Map ke\nHealthMetricEntity]
+            N --> O[Bloc assess\nperingatan aritmia]
+            O --> P[Bloc emit success\n+ update UI]
 
             classDef health fill:#dff5ef,stroke:#14927f,stroke-width:1.3px,color:#0f3a33;
             classDef fail fill:#fff0e8,stroke:#d46d18,stroke-width:1.2px,color:#5d2f0b;
-            class A,B,C,D,E,F,G,I,J,K,L,M health;
-            class H fail;
+            class A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S health;
+            class X fail;
           </div>
         </div>
 
         <div class="details">
           <h3>Penjelasan Singkat Diagram</h3>
           <p class="desc-paragraph">
-            Diagram ini menunjukkan alur standar dari UI ke BLoC, lalu ke use case dan repository sampai ke provider OS
-            health. Titik paling penting ada di izin akses data: jika izin gagal, alur berhenti dan sistem mengirim
-            status gagal. Jika izin berhasil, data dibaca, dirapikan (normalize dan dedup), lalu dikirim kembali ke UI.
-            Alur ini paling cocok untuk kebutuhan data riwayat yang stabil dan mudah dipakai lintas platform.
+            Diagram ini menunjukkan alur yang sekarang aktif: saat halaman dibuka, BLoC langsung melakukan seed data
+            dan refresh otomatis berkala. Data utama diambil dari package health, lalu jika perlu ditambah fallback
+            native agar metrik yang jarang muncul tetap bisa terbaca. Fallback native bisa terjadi baik saat permission
+            health kosong di Android maupun saat data health ada tapi metrik tertentu masih kosong. Jika tidak ada data
+            yang bisa dipakai sama sekali, alur masuk status gagal; jika ada, data diproses normalisasi, dinilai untuk
+            peringatan aritmia di BLoC, lalu dikirim sebagai state sukses ke UI.
           </p>
 
           <div class="two-col">
@@ -379,6 +392,9 @@
                 <li>Di perangkat tertentu, data SpO2, suhu, atau tidur bisa tidak tersedia sama sekali dari provider
                   OS.</li>
                 <li>Nilai metrik bisa terbaca 0 kalau belum ada data baru di periode baca.</li>
+                <li>Pada Android, jika permission health kosong dan fallback native juga tidak mengembalikan data,
+                  proses
+                  akan tetap gagal.</li>
               </ul>
             </div>
           </div>
@@ -410,11 +426,12 @@
             H2 --> J2[Map native payload ke\nstruktur metric Flutter]
             I2 --> J2
             J2 --> K2[Repository merge dengan\nmetric existing bila perlu]
-            K2 --> L2[Bloc emit success\n tanpa ganggu UX]
+            K2 --> L2[Bloc assess\nperingatan aritmia]
+            L2 --> M2[Bloc emit success\n tanpa ganggu UX]
 
             classDef sdk fill:#fff2e7,stroke:#da741e,stroke-width:1.3px,color:#5a300a;
             classDef decision fill:#eef5ff,stroke:#4b74a5,stroke-width:1.2px,color:#173455;
-            class A2,B2,C2,D2,E2,F2,H2,I2,J2,K2,L2 sdk;
+            class A2,B2,C2,D2,E2,F2,H2,I2,J2,K2,L2,M2 sdk;
             class G2 decision;
           </div>
         </div>
@@ -426,7 +443,7 @@
             Data dikirim dari Flutter ke Kotlin lewat MethodChannel, lalu SDK membaca data wearable secara langsung.
             Pada mode realtimeOnly, proses dibuat lebih ringan dengan mengambil snapshot terbaru dan menambah sync
             tertentu jika dibutuhkan. Hasil dari native kemudian digabung ke data yang sudah ada agar UI tetap stabil
-            dan tidak sering kosong.
+            dan tidak sering kosong, lalu dipakai juga untuk evaluasi peringatan aritmia sebelum state sukses dikirim.
           </p>
 
           <div class="two-col">
@@ -504,12 +521,21 @@
                   <td><span class="health-mark">Hybrid (health + sdk)</span></td>
                   <td>Gabungkan riwayat dari OS dan realtime native untuk hasil lebih stabil.</td>
                 </tr>
+                <tr>
+                  <td>Peringatan dini aritmia</td>
+                  <td><span class="health-mark">Hybrid + assessor di BLoC</span></td>
+                  <td>Data gabungan dipakai untuk menilai pola risiko sebelum status sukses ditampilkan ke UI.</td>
+                </tr>
               </tbody>
             </table>
           </div>
           <p class="note">
             Saran implementasi: pakai jalur <b>hybrid</b> sebagai default. package health dipakai untuk data riwayat dan
             kompatibilitas, SDK native dipakai untuk update cepat atau saat metrik yang jarang muncul perlu dibantu.
+          </p>
+          <p class="note">
+            Catatan operasional saat ini: refresh berjalan otomatis selama halaman aktif (tanpa toggle manual), lalu
+            data diproses untuk evaluasi peringatan aritmia di BLoC.
           </p>
           <p class="note">
             Catatan keterbatasan saat ini: beberapa metrik bisa <b>tidak bisa diambil</b> (tidak didukung provider/
