@@ -27,7 +27,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
 
     <application
-        android:label="health_data"
+        android:label="health data"
         android:name=".HealthDataApplication"
         android:icon="@mipmap/ic_launcher">
         <activity
