@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diagram Arsitektur HDT v2 - Lengkap & Akurat</title>
+  <meta name="description"
+    content="Diagram arsitektur lengkap Human Digital Twin Middleware dengan semua komponen aktual dari kode." />
+
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-2: #eef3fa;
+      --ink: #10233b;
+      --muted: #50657f;
+      --accent: #0f9d8a;
+      --accent-2: #0a6fb7;
+      --line: #d6e0ec;
+      --shadow: 0 12px 28px rgba(14, 36, 62, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 10% 10%, #e3f7f2 0%, transparent 32%),
+        radial-gradient(circle at 90% 12%, #dff0ff 0%, transparent 36%),
+        var(--bg);
+      color: var(--ink);
+      font-family: "Avenir Next", "Segoe UI", "Trebuchet MS", sans-serif;
+    }
+
+    .wrap {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 28px 18px 56px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0f9d8a 0%, #0a6fb7 100%);
+      color: #f7fcff;
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.3rem, 2.5vw, 2rem);
+      line-height: 1.25;
+      letter-spacing: 0.2px;
+    }
+
+    .hero p {
+      margin: 0;
+      color: rgba(247, 252, 255, 0.9);
+      line-height: 1.6;
+    }
+
+    .meta {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .pill {
+      background: rgba(255, 255, 255, 0.17);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 0.84rem;
+    }
+
+    .grid {
+      margin-top: 22px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .card-head {
+      padding: 14px 16px;
+      background: linear-gradient(90deg, var(--surface-2), #f9fbff);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 1.03rem;
+    }
+
+    .card-head p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .diagram {
+      padding: 14px;
+      overflow-x: auto;
+    }
+
+    .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+
+    .card-clean-arch .card-head h2 {
+      font-size: 1.18rem;
+    }
+
+    .card-clean-arch .card-head p {
+      font-size: 1rem;
+    }
+
+    .diagram-clean-arch .mermaid svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .diagram-clean-arch .mermaid svg text,
+    .diagram-clean-arch .mermaid svg .label,
+    .diagram-clean-arch .mermaid svg tspan {
+      font-size: 14px !important;
+      font-weight: 600;
+    }
+
+    .diagram-clean-arch .mermaid svg .edgeLabel,
+    .diagram-clean-arch .mermaid svg .edgeLabel p,
+    .diagram-clean-arch .mermaid svg .edgeLabel span {
+      font-size: 12px !important;
+      font-weight: 600;
+    }
+
+    .section-title {
+      margin: 28px 2px 10px;
+      font-size: 1.05rem;
+      color: #12324f;
+    }
+
+    .formula {
+      margin-top: 10px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .formula-item {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fbfdff;
+      padding: 11px 12px;
+    }
+
+    .formula-item b {
+      display: inline-block;
+      margin-bottom: 4px;
+    }
+
+    code {
+      font-family: "SFMono-Regular", Consolas, Monaco, "Courier New", monospace;
+      color: #0f4f88;
+    }
+
+    .footer-note {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .badge-new {
+      display: inline-block;
+      background: #10b981;
+      color: white;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: bold;
+      margin-left: 8px;
+    }
+
+    .badge-updated {
+      display: inline-block;
+      background: #f59e0b;
+      color: white;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: bold;
+      margin-left: 8px;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+
+      .hero,
+      .card {
+        box-shadow: none;
+      }
+
+      .wrap {
+        max-width: 100%;
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <h1>Diagram Arsitektur HDT v2 - Lengkap & Akurat</h1>
+      <p>
+        Representasi LENGKAP implementasi kode Flutter saat ini dengan Clean Architecture, BLoC,
+        ArrhythmiaWarningAssessor, Native FitCloud Bridge, dan semua komponen aktual.
+      </p>
+      <div class="meta">
+        <span class="pill">Framework: Flutter</span>
+        <span class="pill">Pattern: BLoC</span>
+        <span class="pill">Arsitektur: Clean Architecture</span>
+        <span class="pill">Sumber: Health Connect + Native FitCloud</span>
+        <span class="pill">✨ Versi 2.0 - Akurat dengan Kode</span>
+      </div>
+    </header>
+
+    <section class="grid">
+      <article class="card card-clean-arch">
+        <div class="card-head">
+          <h2>1) Diagram Arsitektur Berlapis (Clean Architecture) <span class="badge-updated">UPDATED</span></h2>
+          <p>
+            Memetakan SEMUA komponen aktual: Presentation, Domain (UseCase + Services), Data, dan External Services.
+          </p>
+        </div>
+        <div class="diagram diagram-clean-arch">
+          <div class="mermaid">
+            flowchart TD
+            subgraph Pres["PRESENTATION LAYER"]
+            direction TB
+            UI["HealthSyncPage\n(UI)"]
+            EVT["HealthSyncEvent\n(Requested, Reset, Install, LiveMode)"]
+            BLOC["HealthSyncBloc\n+ Auto-refresh Timer (15s)"]
+            ST["HealthSyncState\n(status, metrics, diagnostics, warning)"]
+            UI -->|dispatch| EVT
+            EVT -->|handled by| BLOC
+            BLOC -->|emit| ST
+            ST -->|rebuild| UI
+            end
+
+            subgraph Domain["DOMAIN LAYER"]
+            direction TB
+            UC["SyncHealthDataUseCase"]
+            REPO_IF["IHealthRepository (interface)"]
+            ENT["HealthMetricEntity"]
+            DIAG_ENT["HealthSensorDiagnosticEntity"]
+            WARN_ENT["ArrhythmiaWarningEntity"]
+            WARN_SVC["ArrhythmiaWarningAssessor\n(Service)"]
+            UC -->|depends on| REPO_IF
+            REPO_IF -->|returns| ENT
+            REPO_IF -->|returns| DIAG_ENT
+            WARN_SVC -->|assess| ENT
+            WARN_SVC -->|produces| WARN_ENT
+            end
+
+            subgraph Data["DATA LAYER"]
+            direction TB
+            REPO_IMPL["HealthRepositoryImpl"]
+            MODEL["HealthMetricModel"]
+            FAIL["HealthFailure Hierarchy"]
+            REPO_IMPL -->|maps to| MODEL
+            REPO_IMPL -->|throws| FAIL
+            MODEL -->|extends| ENT
+            end
+
+            subgraph External["EXTERNAL SERVICES"]
+            direction TB
+            HEALTH_PKG["package: health"]
+            GHC["Google Health Connect"]
+            AHK["Apple HealthKit"]
+            NATIVE["Native FitCloud Bridge\n(MethodChannel)"]
+            HEALTH_PKG --> GHC
+            HEALTH_PKG --> AHK
+            end
+
+            BLOC -->|call| UC
+            BLOC -->|call| WARN_SVC
+            REPO_IF -.implemented by.-> REPO_IMPL
+            REPO_IMPL -->|uses| HEALTH_PKG
+            REPO_IMPL -->|fallback| NATIVE
+
+            style Pres fill:#e3f7f2,stroke:#0f9d8a,stroke-width:2px
+            style Domain fill:#dff0ff,stroke:#0a6fb7,stroke-width:2px
+            style Data fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+            style External fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+            style WARN_SVC fill:#fef3c7,stroke:#f59e0b,stroke-width:2px
+            style NATIVE fill:#fce7f3,stroke:#ec4899,stroke-width:2px
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>2) Diagram Urutan Sinkronisasi Lengkap <span class="badge-updated">UPDATED</span></h2>
+          <p>
+            Alur end-to-end dengan permission, history access, Health Connect, Native FitCloud fallback,
+            normalisasi, deduplikasi, dan arrhythmia assessment.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            sequenceDiagram
+            autonumber
+            actor User
+            participant Page as HealthSyncPage
+            participant Bloc as HealthSyncBloc
+            participant UC as SyncHealthDataUseCase
+            participant Repo as HealthRepositoryImpl
+            participant Health as Health API
+            participant Native as FitCloud Bridge
+            participant Assessor as ArrhythmiaWarningAssessor
+            participant Iso as Isolate
+
+            User->>Page: Tap Sync / Auto-refresh (15s)
+            Page->>Bloc: add(HealthSyncRequested)
+            Bloc->>Bloc: emit(loading)
+            Bloc->>UC: call(endTime, lookback)
+            UC->>Repo: fetchLast24HoursMetrics()
+
+            Repo->>Repo: _ensureConfigured()
+            Repo->>Health: getHealthConnectSdkStatus (Android)
+            
+            alt SDK unavailable
+            Repo-->>Bloc: throw HealthConnectUnavailableFailure
+            Bloc->>Bloc: emit(failure + requiresInstall)
+            else SDK available
+            Repo->>Health: requestAuthorization(types, READ)
+            Repo->>Health: requestHealthDataHistoryAuthorization (Android)
+            
+            alt Permission granted
+            loop For each HealthDataType
+            Repo->>Health: getHealthDataFromTypes(start, end, type)
+            Health-->>Repo: data points
+            
+            alt Data empty & sparse metric
+            Repo->>Health: retry with 30d/180d/3y lookback
+            end
+            end
+
+            Repo->>Repo: map to primitive rows
+            Repo->>Repo: check if needs native fallback
+            
+            alt Needs native fallback
+            Repo->>Native: ensureBlePermissions()
+            Repo->>Native: fetchNativeMetricsFallback()
+            Native-->>Repo: native metrics (FitCloud SDK)
+            Repo->>Repo: merge Health Connect + Native rows
+            end
+
+            Repo->>Iso: Isolate.run(_normalizeAndDeduplicate)
+            Iso-->>Repo: normalized & sorted rows
+            Repo-->>UC: List<HealthMetricEntity>
+            UC-->>Bloc: metrics
+            
+            Bloc->>Assessor: assess(metrics)
+            Assessor-->>Bloc: ArrhythmiaWarningEntity
+            
+            Bloc->>Bloc: emit(success, metrics, diagnostics, warning)
+            Bloc-->>Page: render UI + warning card
+            else Permission denied
+            Repo-->>Bloc: throw PermissionDeniedFailure
+            Bloc->>Bloc: emit(failure)
+            end
+            end
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>3) Diagram State Machine BLoC <span class="badge-updated">UPDATED</span></h2>
+          <p>
+            State transitions dengan background refresh dan live mode support.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            stateDiagram-v2
+            [*] --> initial
+
+            initial --> loading: HealthSyncRequested
+            loading --> success: data fetched + normalized + assessed
+            loading --> failure: HealthFailure / Exception
+
+            success --> loading: HealthSyncRequested (manual/auto-refresh)
+            success --> initial: HealthSyncReset
+
+            failure --> loading: HealthSyncRequested (retry)
+            failure --> failure: HealthConnectInstallRequested (update message)
+            failure --> initial: HealthSyncReset
+
+            note right of success
+              Auto-refresh setiap 15 detik
+              dengan backgroundRefresh=true
+            end note
+
+            note right of loading
+              Jika backgroundRefresh=true
+              dan metrics tidak kosong,
+              tetap tampilkan data lama
+            end note
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>4) Diagram Pipeline Normalisasi & Deduplikasi <span class="badge-updated">UPDATED</span></h2>
+          <p>
+            Pipeline transformasi data mentah dari Health Connect + Native FitCloud ke entity terstandar.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A["Raw HealthDataPoint[] (Health Connect)"] --> B["Filter & Map to Primitive"]
+            N["Native FitCloud Metrics (MethodChannel)"] --> B
+            B --> C["Extract: value, timestamp, type, source"]
+            C --> D["Drop invalid rows (null/invalid values)"]
+            D --> E["Normalize body temp & SpO2"]
+            E --> F["Isolate.run()"]
+            F --> G["Dedup key: type|timestamp|source|value"]
+            G --> H["Sort ascending by timestamp"]
+            H --> I["Map -> HealthMetricModel/Entity"]
+            I --> J["Return to BLoC"]
+            J --> K["ArrhythmiaWarningAssessor.assess()"]
+            K --> L["BLoC emit success state + warning"]
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>5) Native FitCloud Bridge Architecture <span class="badge-new">NEW</span></h2>
+          <p>
+            Fallback mechanism untuk mendapatkan data real-time langsung dari FitCloud SDK native Android.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A["HealthRepositoryImpl (Dart)"] -->|MethodChannel| B["FitCloudBridgeChannel"]
+            B -->|ensureBlePermissions| C["Android Native Code"]
+            B -->|fetchNativeMetricsFallback| C
+            
+            C --> D["FitCloud SDK"]
+            D --> E["Smartwatch via BLE"]
+            
+            E -->|Real-time data| D
+            D -->|Metrics payload| C
+            C -->|Map response| B
+            B -->|Native metrics| A
+            
+            A --> F{Check conditions}
+            F -->|Health Connect empty| G["Use native data"]
+            F -->|Sparse metrics priority| G
+            F -->|Realtime mode <15min| G
+            F -->|Health Connect has data| H["Skip native fallback"]
+            
+            G --> I["Merge with Health Connect rows"]
+            I --> J["Continue to normalization"]
+
+            style D fill:#fce7f3,stroke:#ec4899,stroke-width:2px
+            style E fill:#ddd6fe,stroke:#8b5cf6,stroke-width:2px
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>6) Arrhythmia Warning Assessment Flow <span class="badge-new">NEW</span></h2>
+          <p>
+            Rule engine untuk deteksi dini aritmia berdasarkan heart rate metrics dalam window 10 menit terakhir.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A["List HealthMetricEntity"] --> B["ArrhythmiaWarningAssessor assess"]
+            B --> C["Filter heart_rate metrics"]
+            C --> D["Filter recent 10 minutes window"]
+            D --> E{Has recent HR data?}
+            
+            E -->|No| F["Return none warning"]
+            E -->|Yes| G["Calculate statistics"]
+            
+            G --> H["Mean HR"]
+            G --> I["Min HR"]
+            G --> J["Max HR"]
+            G --> K["Std Dev"]
+            G --> L["CV Coefficient of Variation"]
+            
+            H --> M{Evaluate rules}
+            I --> M
+            J --> M
+            K --> M
+            L --> M
+            
+            M -->|Critical| N["Level CRITICAL<br/>Aritmia Kritis<br/>HR extremes"]
+            M -->|High| O["Level HIGH<br/>Aritmia Berat<br/>Abnormal patterns"]
+            M -->|Elevated| P["Level ELEVATED<br/>Aritmia Sedang<br/>Variability high"]
+            M -->|Low| Q["Level LOW<br/>Perlu Perhatian<br/>Minor irregularity"]
+            M -->|None| F
+            
+            N --> R["Return warning entity"]
+            O --> R
+            P --> R
+            Q --> R
+            F --> R
+            
+            R --> S["BLoC includes in state"]
+            S --> T["UI shows warning card"]
+
+            style M fill:#fef3c7,stroke:#f59e0b,stroke-width:2px
+            style N fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+            style T fill:#e3f7f2,stroke:#0f9d8a,stroke-width:2px
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>7) Sparse Metrics Fallback Strategy <span class="badge-new">NEW</span></h2>
+          <p>
+            Strategi multi-tier lookback untuk metrics yang jarang diukur (SpO2, body temp, sleep).
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A["Fetch metric (24h window)"] --> B{Data found?}
+            B -->|Yes| Z["Return data"]
+            B -->|No| C{Is sparse metric?}
+            
+            C -->|No| Z
+            C -->|Yes| D["Retry: 30 days lookback"]
+            
+            D --> E{Data found?}
+            E -->|Yes| Z
+            E -->|No| F{Has history access?}
+            
+            F -->|No Android| G["Stop (HC limitation)"]
+            F -->|Yes / iOS| H["Retry: 180 days lookback"]
+            
+            H --> I{Data found?}
+            I -->|Yes| Z
+            I -->|No| J["Retry: 3 years lookback"]
+            
+            J --> K{Data found?}
+            K -->|Yes| Z
+            K -->|No| L["Return empty"]
+            
+            M["Sparse metrics:\n- Blood Oxygen\n- Body Temperature\n- Sleep stages"] -.defines.-> C
+
+            style C fill:#fef3c7,stroke:#f59e0b,stroke-width:2px
+            style M fill:#e0e7ff,stroke:#6366f1,stroke-width:2px
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>8) Performance Observation Points <span class="badge-updated">UPDATED</span></h2>
+          <p>
+            Titik observasi untuk pengukuran latensi, CPU, RAM dengan native fallback consideration.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A["User Trigger Sync"] --> B["BLoC Loading State"]
+            B --> C["Repository Configure + Permission"]
+            C --> D["Health Connect SDK Check"]
+            D --> E["Request Permissions + History Access"]
+            E --> F["Fetch Health Connect Data"]
+            F --> G["Check Native Fallback Needed"]
+            G --> H["Fetch Native FitCloud (if needed)"]
+            H --> I["Merge Data Sources"]
+            I --> J["Map to Primitive Rows"]
+            J --> K["Isolate.run Normalization"]
+            K --> L["Map to Entity"]
+            L --> M["Arrhythmia Assessment"]
+            M --> N["BLoC Success State"]
+            N --> O["UI Render"]
+
+            P1[("T1: start")] -.capture.-> A
+            P2[("T2: permission done")] -.capture.-> E
+            P3[("T3: HC fetch done")] -.capture.-> F
+            P4[("T3b: native done")] -.capture.-> H
+            P5[("T4: isolate done")] -.capture.-> K
+            P6[("T5: assess done")] -.capture.-> M
+            P7[("T6: render done")] -.capture.-> O
+
+            M1[["CPU sampling"]] -.during.-> F
+            M1 -.during.-> H
+            M1 -.during.-> K
+            M2[["RAM sampling"]] -.during.-> F
+            M2 -.during.-> H
+            M2 -.during.-> K
+            M3[["Frame timing"]] -.during.-> B
+            M3 -.during.-> O
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>9) Threats to Validity Mapping</h2>
+          <p>
+            Kerangka validitas untuk memperkuat rigor metodologi eksperimen.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            V1["Internal Validity"]
+            V2["Construct Validity"]
+            V3["External Validity"]
+            V4["Conclusion Validity"]
+
+            V1 --> I1["Background services on device"]
+            V1 --> I2["Battery optimization policy"]
+            V1 --> I9["Native FitCloud BLE connection stability"]
+            V2 --> I3["Metric proxy mismatch across vendors"]
+            V2 --> I4["Different sampling granularity"]
+            V2 --> I10["Dual data source (HC + Native) consistency"]
+            V3 --> I5["Single phone model bias"]
+            V3 --> I6["Single OS version bias"]
+            V3 --> I11["Smartwatch model dependency"]
+            V4 --> I7["Low repetition count"]
+            V4 --> I8["Outlier not handled"]
+
+            M1["Mitigation: fixed test window + airplane mode"]
+            M2["Mitigation: repeated trials + median reporting"]
+            M3["Mitigation: device matrix + OS matrix"]
+            M4["Mitigation: outlier rule + confidence interval"]
+            M5["Mitigation: compare HC vs Native data quality"]
+
+            I1 --> M1
+            I2 --> M1
+            I9 --> M1
+            I3 --> M2
+            I4 --> M2
+            I10 --> M5
+            I5 --> M3
+            I6 --> M3
+            I11 --> M3
+            I7 --> M4
+            I8 --> M4
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <h3 class="section-title">KPI Formula (Updated dengan Native Fallback)</h3>
+    <section class="formula">
+      <div class="formula-item">
+        <b>End-to-end latency</b><br />
+        <code>L_e2e = T6 - T1</code>
+      </div>
+      <div class="formula-item">
+        <b>Permission overhead</b><br />
+        <code>L_perm = T2 - T1</code>
+      </div>
+      <div class="formula-item">
+        <b>Health Connect fetch latency</b><br />
+        <code>L_hc_fetch = T3 - T2</code>
+      </div>
+      <div class="formula-item">
+        <b>Native FitCloud fetch latency</b><br />
+        <code>L_native_fetch = T3b - T3</code>
+      </div>
+      <div class="formula-item">
+        <b>Normalization latency</b><br />
+        <code>L_norm = T4 - max(T3, T3b)</code>
+      </div>
+      <div class="formula-item">
+        <b>Arrhythmia assessment latency</b><br />
+        <code>L_assess = T5 - T4</code>
+      </div>
+      <div class="formula-item">
+        <b>Render latency</b><br />
+        <code>L_render = T6 - T5</code>
+      </div>
+      <div class="formula-item">
+        <b>Peak memory delta</b><br />
+        <code>Delta_RAM_peak = RAM_max - RAM_baseline</code>
+      </div>
+      <div class="formula-item">
+        <b>Mean CPU usage</b><br />
+        <code>CPU_mean = (sum(CPU_i))/n</code>
+      </div>
+      <div class="formula-item">
+        <b>Data source coverage ratio</b><br />
+        <code>R_coverage = (rows_HC + rows_native) / total_expected_rows</code>
+      </div>
+    </section>
+
+    <p class="footer-note">
+      <strong>Versi 2.0 - Akurat dengan Kode Aktual (2026-05-04)</strong><br>
+      Diagram ini merepresentasikan implementasi LENGKAP di kode saat ini termasuk:
+      ArrhythmiaWarningAssessor, Native FitCloud Bridge, HealthSensorDiagnosticEntity,
+      auto-refresh timer, sparse metrics fallback strategy, dan history access authorization.
+      Dapat langsung digunakan untuk publikasi ilmiah, presentasi, atau dokumentasi teknis.
+    </p>
+  </main>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+    mermaid.initialize({
+      startOnLoad: true,
+      securityLevel: 'loose',
+      theme: 'base',
+      themeVariables: {
+        primaryColor: '#d7f3ee',
+        primaryTextColor: '#0f2d47',
+        primaryBorderColor: '#88c9bd',
+        lineColor: '#5d7390',
+        secondaryColor: '#e4eef9',
+        tertiaryColor: '#f2f8ff',
+        fontFamily: 'Avenir Next, Segoe UI, Trebuchet MS, sans-serif'
+      }
+    });
+  </script>
+</body>
+
+</html>
