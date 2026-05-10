@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diagram Metodologi Penelitian - Scientific Format</title>
+  <meta name="description"
+    content="Diagram alir metodologi penelitian untuk pengembangan aplikasi HealthKu dan Human Digital Twin Middleware." />
+
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --ink: #000000;
+      --muted: #333333;
+      --line: #000000;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Times New Roman", Times, serif;
+      line-height: 1.6;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px 60px;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 40px;
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 20px;
+    }
+
+    .hero h1 {
+      margin: 0 0 15px;
+      font-size: 1.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .hero p {
+      margin: 0 auto;
+      max-width: 700px;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .meta {
+      margin-top: 15px;
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      font-size: 0.95rem;
+    }
+
+    .pill {
+      font-weight: bold;
+    }
+
+    .grid {
+      display: flex;
+      flex-direction: column;
+      gap: 50px;
+    }
+
+    .card {
+      background: var(--surface);
+      page-break-inside: avoid;
+    }
+
+    .card-head {
+      margin-bottom: 15px;
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 5px;
+    }
+
+    .card-head p {
+      margin: 8px 0 0;
+      font-size: 1rem;
+      font-style: italic;
+    }
+
+    .diagram {
+      padding: 20px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      background: #fafafa;
+    }
+
+    .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Override Mermaid SVG text for academic font */
+    .mermaid svg text,
+    .mermaid svg .label,
+    .mermaid svg tspan,
+    .mermaid svg .edgeLabel {
+      font-family: "Times New Roman", Times, serif !important;
+      color: #000000 !important;
+      font-size: 14px !important;
+    }
+
+    .mermaid svg .edgeLabel,
+    .mermaid svg .edgeLabel p,
+    .mermaid svg .edgeLabel span {
+      font-size: 12px !important;
+      background-color: transparent !important;
+    }
+
+    .footer-note {
+      margin-top: 50px;
+      padding-top: 15px;
+      border-top: 1px dashed var(--line);
+      font-size: 0.95rem;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+      .wrap {
+        max-width: 100%;
+        padding: 0;
+      }
+      .card {
+        border: none;
+        margin-bottom: 40px;
+      }
+      .diagram {
+        border: 1px solid #000;
+        background: #fff;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <h1>Metodologi Penelitian</h1>
+      <p>
+        Alur kerja dan tahapan pelaksanaan penelitian untuk pengembangan Sistem Human Digital Twin (HDT) Middleware pada aplikasi HealthKu.
+      </p>
+      <div class="meta">
+        <span class="pill">Format: Abstrak Hitam-Putih (Scientific)</span>
+      </div>
+    </header>
+
+    <section class="grid">
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 1. Diagram Alir Metodologi Penelitian Keseluruhan</h2>
+          <p>
+            Tahapan komprehensif mulai dari identifikasi masalah hingga penarikan kesimpulan dan penyusunan laporan.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            subgraph R1[" "]
+              direction LR
+              subgraph T1["1. PENDAHULUAN"]
+                direction TB
+                A["Studi Literatur"] --> B["Ident. Masalah"]
+                B --> C["Tujuan & Batas"]
+              end
+              subgraph T2["2. ANALISIS & DESAIN"]
+                direction TB
+                D["Kebutuhan Sistem"] --> E["Arsitektur BLoC"]
+                E --> F["Desain Pipa Data"]
+              end
+              subgraph T3["3. IMPLEMENTASI"]
+                direction TB
+                G["UI Flutter"] --> H["Integrasi SDK"]
+                H --> I["Isolate Worker"]
+                I --> J["Integrasi Cloud"]
+              end
+              T1 --> T2 --> T3
+            end
+
+            subgraph R2[" "]
+              direction LR
+              subgraph T4["4. PENGUJIAN"]
+                direction TB
+                K["Persiapan Uji"] --> L["Fungsionalitas"]
+                L --> M["Kinerja Sistem"]
+                M --> N["Validitas Data"]
+              end
+              subgraph T5["5. PENYELESAIAN"]
+                direction TB
+                O["Analisis Hasil"] --> P["Kesimpulan"]
+                P --> Q["Publikasi"]
+              end
+              T4 --> T5
+            end
+
+            R1 --> R2
+
+            %% Academic Styling
+            style R1 fill:none,stroke:none
+            style R2 fill:none,stroke:none
+            style T1 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style T2 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style T3 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style T4 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style T5 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 2. Detail Tahapan Pengujian (Skenario Eksperimen)</h2>
+          <p>
+            Rincian prosedur dalam pengukuran instrumen kinerja middleware perangkat lunak.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            Start(("Mulai")) --> Prep["Inisiasi Lingkungan\n(Hapus Cache, Baterai Stabil)"]
+            Prep --> Trigger["Memicu Sinkronisasi"]
+            
+            subgraph Pantau["Pemantauan Paralel"]
+              direction LR
+              Par1["Pantau CPU\n(Profiler)"]
+              Par2["Pantau RAM\n(Peak Mem)"]
+              Par3["Catat Waktu\n(Timestamp)"]
+            end
+            
+            Trigger --> Pantau
+            Pantau --> Col["Koleksi Iterasi (n=30)"]
+            
+            Col --> Stat["Hitung Statistik\n(Mean, Median, SD)"]
+            Stat --> Eval{"Data Valid?"}
+            
+            Eval -->|Tidak| Prep
+            Eval -->|Ya| Rekap["Rekapitulasi"]
+            Rekap --> End(("Selesai"))
+            
+            style Pantau fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+          </div>
+        </div>
+      </article>
+
+    </section>
+
+    <p class="footer-note">
+      Disusun untuk keperluan dokumentasi akademik dan karya tulis ilmiah. Representasi visual menggunakan standar diagram warna netral (grayscale).
+    </p>
+  </main>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+    mermaid.initialize({
+      startOnLoad: true,
+      securityLevel: 'loose',
+      theme: 'base',
+      themeVariables: {
+        primaryColor: '#ffffff',
+        primaryTextColor: '#000000',
+        primaryBorderColor: '#000000',
+        lineColor: '#000000',
+        secondaryColor: '#f9f9f9',
+        tertiaryColor: '#ffffff',
+        fontFamily: '"Times New Roman", Times, serif',
+        edgeLabelBackground: '#ffffff',
+        clusterBkg: '#ffffff',
+        clusterBorder: '#000000'
+      }
+    });
+  </script>
+</body>
+
+</html>

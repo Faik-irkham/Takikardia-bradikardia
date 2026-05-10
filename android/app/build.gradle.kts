@@ -48,10 +48,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("release")
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
-            // FitCloud includes optional integrations that may be absent in this app.
-            // Keep the release shrinker but suppress warnings for those optional classes.
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -61,9 +62,15 @@ android {
 }
 
 dependencies {
-    implementation("androidx.lifecycle:lifecycle-process:2.8.4")
-    implementation("com.topstep.wearkit:sdk-base:3.0.2")
-    implementation("com.topstep.wearkit:sdk-fitcloud:3.0.2")
+    // ─── Google Health Connect ─────────────────────────────────────────────
+    implementation("androidx.health.connect:connect-client:1.1.0-rc01")
+    // ──────────────────────────────────────────────────────────────────────
+
+    // ─── FitCloud SDK (dinonaktifkan, diganti Google Health Connect) ───────
+    // implementation("androidx.lifecycle:lifecycle-process:2.8.4")
+    // implementation("com.topstep.wearkit:sdk-base:3.0.2")
+    // implementation("com.topstep.wearkit:sdk-fitcloud:3.0.2")
+    // ──────────────────────────────────────────────────────────────────────
 }
 
 flutter {

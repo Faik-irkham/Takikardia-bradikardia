@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diagram Arsitektur HDT v3 - Scientific Format</title>
+  <meta name="description"
+    content="Diagram arsitektur lengkap Human Digital Twin Middleware dengan format standar publikasi ilmiah." />
+
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --ink: #000000;
+      --muted: #333333;
+      --line: #000000;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Times New Roman", Times, serif;
+      line-height: 1.6;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px 60px;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 40px;
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 20px;
+    }
+
+    .hero h1 {
+      margin: 0 0 15px;
+      font-size: 1.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .hero p {
+      margin: 0 auto;
+      max-width: 700px;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .meta {
+      margin-top: 15px;
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      font-size: 0.95rem;
+    }
+
+    .pill {
+      font-weight: bold;
+    }
+
+    .grid {
+      display: flex;
+      flex-direction: column;
+      gap: 50px;
+    }
+
+    .card {
+      background: var(--surface);
+      page-break-inside: avoid;
+    }
+
+    .card-head {
+      margin-bottom: 15px;
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 5px;
+    }
+
+    .card-head p {
+      margin: 8px 0 0;
+      font-size: 1rem;
+      font-style: italic;
+    }
+
+    .diagram {
+      padding: 20px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      background: #fafafa;
+    }
+
+    .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Override Mermaid SVG text for academic font */
+    .mermaid svg text,
+    .mermaid svg .label,
+    .mermaid svg tspan,
+    .mermaid svg .edgeLabel {
+      font-family: "Times New Roman", Times, serif !important;
+      color: #000000 !important;
+      font-size: 14px !important;
+    }
+
+    .mermaid svg .edgeLabel,
+    .mermaid svg .edgeLabel p,
+    .mermaid svg .edgeLabel span {
+      font-size: 12px !important;
+      background-color: transparent !important;
+    }
+
+    .section-title {
+      margin: 50px 0 15px;
+      font-size: 1.15rem;
+      text-transform: uppercase;
+      font-weight: bold;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 5px;
+    }
+
+    .formula {
+      display: grid;
+      gap: 15px;
+    }
+
+    .formula-item {
+      border: 1px solid var(--line);
+      padding: 15px 20px;
+      background: #fafafa;
+    }
+
+    .formula-item b {
+      display: inline-block;
+      margin-bottom: 8px;
+    }
+
+    code {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 1rem;
+      display: block;
+      color: #000;
+    }
+
+    .footer-note {
+      margin-top: 50px;
+      padding-top: 15px;
+      border-top: 1px dashed var(--line);
+      font-size: 0.95rem;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .badge-new, .badge-updated {
+      display: none; /* Sembunyikan badge berwarna untuk keperluan ilmiah */
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+      .wrap {
+        max-width: 100%;
+        padding: 0;
+      }
+      .card {
+        border: none;
+        margin-bottom: 40px;
+      }
+      .diagram {
+        border: 1px solid #000;
+        background: #fff;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <h1>Arsitektur Sistem Human Digital Twin (HDT) Middleware</h1>
+      <p>
+        Representasi implementasi arsitektur perangkat lunak berbasis Clean Architecture, BLoC Pattern,
+        serta integrasi sinkronisasi data asinkron (Google Health Connect & Supabase).
+      </p>
+      <div class="meta">
+        <span class="pill">Versi: 3.0</span>
+        <span class="pill">Format: Abstrak Hitam-Putih (Scientific)</span>
+      </div>
+    </header>
+
+    <section class="grid">
+      <article class="card card-clean-arch">
+        <div class="card-head">
+          <h2>Gambar 1. Arsitektur Berlapis (Clean Architecture) Middleware</h2>
+          <p>
+            Memetakan pembagian tanggung jawab modul perangkat lunak menjadi Presentation, Domain, Data, dan External Services.
+          </p>
+        </div>
+        <div class="diagram diagram-clean-arch">
+          <div class="mermaid">
+            flowchart TD
+            subgraph Pres["PRESENTATION LAYER"]
+            direction TB
+            UI["HealthSyncPage\n(UI)"]
+            EVT["HealthSyncEvent\n(Requested, Reset, Install, LiveMode)"]
+            BLOC["HealthSyncBloc\n+ Dynamic Auto-refresh"]
+            ST["HealthSyncState\n(status, metrics, diagnostics, warning)"]
+            UI -->|dispatch| EVT
+            EVT -->|handled by| BLOC
+            BLOC -->|emit| ST
+            ST -->|rebuild| UI
+            end
+
+            subgraph Domain["DOMAIN LAYER"]
+            direction TB
+            UC["SyncHealthDataUseCase"]
+            REPO_IF["IHealthRepository (interface)"]
+            ENT["HealthMetricEntity"]
+            DIAG_ENT["HealthSensorDiagnosticEntity"]
+            WARN_ENT["ArrhythmiaWarningEntity"]
+            WARN_SVC["ArrhythmiaWarningAssessor\n(Service)"]
+            UC -->|depends on| REPO_IF
+            REPO_IF -->|returns| ENT
+            REPO_IF -->|returns| DIAG_ENT
+            WARN_SVC -->|assess| ENT
+            WARN_SVC -->|produces| WARN_ENT
+            end
+
+            subgraph Data["DATA LAYER"]
+            direction TB
+            REPO_IMPL["HealthRepositoryImpl"]
+            MODEL["HealthMetricModel"]
+            FAIL["HealthFailure Hierarchy"]
+            SUPA_SVC["SupabaseSyncService"]
+            REPO_IMPL -->|maps to| MODEL
+            REPO_IMPL -->|throws| FAIL
+            MODEL -->|extends| ENT
+            end
+
+            subgraph External["EXTERNAL SERVICES"]
+            direction TB
+            HEALTH_PKG["package: health"]
+            GHC["Google Health Connect"]
+            AHK["Apple HealthKit"]
+            SUPA_BE["Supabase Backend"]
+            HEALTH_PKG --> GHC
+            HEALTH_PKG --> AHK
+            end
+
+            BLOC -->|call| UC
+            BLOC -->|call| WARN_SVC
+            BLOC -->|fire-and-forget upload| SUPA_SVC
+            SUPA_SVC -->|API call| SUPA_BE
+            REPO_IF -.implemented by.-> REPO_IMPL
+            REPO_IMPL -->|uses| HEALTH_PKG
+            
+            %% Academic Styling: Hitam-putih standard
+            style Pres fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style Domain fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style Data fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style External fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 2. Diagram Urutan Eksekusi Sinkronisasi Data Kesehatan</h2>
+          <p>
+            Alur logika dari interaksi pengguna (atau siklus latar belakang) hingga ekstraksi data batch dari Health Connect.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            sequenceDiagram
+            autonumber
+            actor User
+            participant Page as UI Page
+            participant Bloc as State Manager (BLoC)
+            participant UC as UseCase
+            participant Repo as Repository
+            participant Health as Health SDK
+            participant Assessor as Arrhythmia Assessor
+            participant Iso as Isolate Worker
+            participant Supabase as Cloud Sync
+
+            User->>Page: Trigger Sync (Manual/Interval)
+            Page->>Bloc: Request Sync Event
+            Bloc->>Bloc: Set State (Loading)
+            Bloc->>UC: Execute Sync Data
+            UC->>Repo: Fetch Last 24h Metrics
+
+            Repo->>Repo: Ensure Configurations
+            Repo->>Health: Check SDK Status
+            
+            alt SDK Unavailable
+            Repo-->>Bloc: Throw Unavailable Error
+            Bloc->>Bloc: State (Requires Install)
+            else SDK Available
+            Repo->>Health: Request Read Authorizations
+            
+            opt Permissions Granted
+            Repo->>Health: Batch Data Extraction
+            Health-->>Repo: Raw Data Points
+            
+            opt Sparse Metrics (Temp, SpO2)
+            Repo->>Health: Retry Extraction (30d/180d Lookback)
+            Health-->>Repo: Fallback Data Points
+            end
+
+            Repo->>Repo: Map to Primitive Rows
+
+            Repo->>Iso: Execute Isolate (Normalize & Dedup)
+            Iso-->>Repo: Standardized Rows
+            Repo-->>UC: Entities Collection
+            UC-->>Bloc: Metrics Return Value
+            
+            Bloc->>Assessor: Assess Heart Rate Anomalies
+            Assessor-->>Bloc: Arrhythmia Condition
+            
+            Bloc->>Bloc: Set State (Success + Warning)
+            Bloc-->>Page: Rebuild UI Display
+            
+            Bloc-)Supabase: Asynchronous Upload
+            Supabase-)Supabase: Store Metrics & Diagnostics
+            
+            end
+            opt Permissions Denied
+            Repo-->>Bloc: Throw Permission Denied Error
+            Bloc->>Bloc: State (Failure)
+            end
+            end
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 3. Diagram State Transisi BLoC (Background Live Mode)</h2>
+          <p>
+            Transisi status sinkronisasi berdasarkan _dynamic polling interval_ dan mekanisme _exponential backoff_ pada pembatasan laju (rate-limiting).
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            stateDiagram-v2
+            [*] --> Initial
+
+            Initial --> Loading: Sync Requested
+            Loading --> Success: Data Processed
+            Loading --> Failure: Exception Thrown
+
+            Success --> Loading: Polling Interval Trigger
+            Success --> Initial: Manual Reset
+
+            Failure --> Loading: Retry Attempt
+            Failure --> Failure: Hardware Install Request
+            Failure --> Initial: Manual Reset
+
+            note right of Success
+              Dynamic Polling:
+              - Foreground: 1 min
+              - Background: 5 min
+              - Backoff (up to 4x) on API rate limits.
+            end note
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 4. Skema Pipa Normalisasi dan Deduplikasi Memori (Multithreading)</h2>
+          <p>
+            Pemrosesan sekuensial untuk menyaring dan melakukan pemetaan bentuk mentah ke metrik seragam.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A["Raw SDK Metrics"] --> B["Filtering & Primitive Mapping"]
+            B --> C["Extraction (Value, Time, Type, Origin)"]
+            C --> D["Invalid Data Dropping"]
+            D --> E["Value Normalization (Temp/SpO2)"]
+            E --> F["Multithreaded Isolate Task"]
+            F --> G["Key Generation & Deduplication"]
+            G --> H["Chronological Sorting"]
+            H --> I["Entity Mapping"]
+            I --> J["Return Collection"]
+            J --> K["Anomaly Detection Model"]
+            K --> L["State Emission"]
+            L --> M["Asynchronous Cloud Propagation"]
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 5. Arsitektur Sinkronisasi Awan Asinkron (Supabase)</h2>
+          <p>
+            Alur _fire-and-forget_ mencegah pemblokiran antarmuka layar akibat latensi unggahan jaringan.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A["Application Thread"] -->|Dispatch| B["_uploadToSupabase() Method"]
+            B --> C["Cloud Sync Service"]
+            
+            C --> D["startSession() API"]
+            D --> E["Receive Session UUID"]
+            
+            E --> F["Parallel Execution"]
+            F --> G["uploadMetrics()"]
+            F --> H["uploadWarnings()"]
+            F --> I["uploadDiagnostics()"]
+            
+            G --> J{"Execution Status"}
+            H --> J
+            I --> J
+            
+            J -->|Successful| K["completeSession() API"]
+            J -->|Network Error| L["Silently Ignored (Exception Caught)"]
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 6. Mesin Aturan Pendeteksian Aritmia (Arrhythmia Assessment)</h2>
+          <p>
+            Evaluasi statistik untuk fluktuasi detak jantung menggunakan parameter koefisien variasi.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A["Health Metrics List"] --> B["Arrhythmia Service Engine"]
+            B --> C["Filter Heart Rate Entities"]
+            C --> D["Truncate to 10-Min Observation Window"]
+            D --> E{Data Exists?}
+            
+            E -->|No| F["Return Safe Status"]
+            E -->|Yes| G["Compute Statistical Moments"]
+            
+            G --> H["Mean / Average"]
+            G --> I["Minimum Bound"]
+            G --> J["Maximum Bound"]
+            G --> K["Standard Deviation"]
+            G --> L["Coefficient of Variation (CV)"]
+            
+            H --> M{Rule Evaluation Matrix}
+            I --> M
+            J --> M
+            K --> M
+            L --> M
+            
+            M -->|Condition A| N["CRITICAL Severity"]
+            M -->|Condition B| O["HIGH Severity"]
+            M -->|Condition C| P["ELEVATED Severity"]
+            M -->|Condition D| Q["LOW Severity"]
+            M -->|Default| F
+            
+            N --> R["Instantiate Warning Object"]
+            O --> R
+            P --> R
+            Q --> R
+            F --> R
+            
+            R --> S["Attach to State"]
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 7. Strategi Ekstraksi Data Metrik Tersebar (Sparse Metrics Fallback)</h2>
+          <p>
+            Eskalasi periode pencarian historis saat tingkat perekaman sensor sangat jarang (contoh: pemindaian suhu harian).
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A["Execute Standard Read (24h)"] --> B{Result Count > 0?}
+            B -->|Yes| Z["Return Collection"]
+            B -->|No| C{Is Sparse Data Type?}
+            
+            C -->|No| Z
+            C -->|Yes| D["Execute Wide Read (30 Days)"]
+            
+            D --> E{Result Count > 0?}
+            E -->|Yes| Z
+            E -->|No| F{History Permissions Granted?}
+            
+            F -->|No| G["Abort Routine"]
+            F -->|Yes| H["Execute Broad Read (180 Days)"]
+            
+            H --> I{Result Count > 0?}
+            I -->|Yes| Z
+            I -->|No| J["Execute Deep Read (3 Years)"]
+            
+            J --> K{Result Count > 0?}
+            K -->|Yes| Z
+            K -->|No| L["Return Empty Set"]
+            
+            M["Definitions:\n- SpO2\n- Body Temp\n- Sleep Phases"] -.-> C
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 8. Titik Observasi Instrumentasi Kinerja (Performance Telemetry)</h2>
+          <p>
+            Lokasi sampel memori dan perhitungan waktu eksekusi untuk mengevaluasi jejak sumber daya (resource footprint).
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            A["Trigger Call"] --> B["Loading Transition"]
+            B --> C["Permission Configuration"]
+            C --> D["SDK Verification"]
+            D --> E["Authorization Routine"]
+            E --> F["API Batch Request"]
+            F --> J["Map Abstraction"]
+            J --> K["Multithread Pipeline"]
+            K --> L["Entity Translation"]
+            L --> M["Anomaly Checks"]
+            M --> N["Success State"]
+            N --> O["UI Rendering"]
+            N --> S["Cloud Async Push"]
+
+            P1[("T1")] -.-> A
+            P2[("T2")] -.-> E
+            P3[("T3")] -.-> F
+            P5[("T4")] -.-> K
+            P6[("T5")] -.-> M
+            P7[("T6")] -.-> O
+
+            M1[["CPU Monitor"]] -.-> F
+            M1 -.-> K
+            M2[["RAM Monitor"]] -.-> F
+            M2 -.-> K
+            M3[["FPS Monitor"]] -.-> B
+            M3 -.-> O
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 9. Kerangka Validitas Eksperimen (Threats to Validity)</h2>
+          <p>
+            Pemetaan potensi bias pengukuran performa dengan metodologi mitigasinya.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            V1["Internal Validity"]
+            V2["Construct Validity"]
+            V3["External Validity"]
+            V4["Conclusion Validity"]
+
+            V1 --> I1["Uncontrolled Background Daemons"]
+            V1 --> I2["Aggressive Battery Policies"]
+            V2 --> I3["Proprietary Algorithm Discrepancy"]
+            V2 --> I4["Inconsistent Sampling Rates"]
+            V3 --> I5["Hardware Model Bias"]
+            V3 --> I6["OS Kernel Bias"]
+            V4 --> I7["Statistical Variance in Iterations"]
+            V4 --> I8["Extreme Outlier Influence"]
+
+            M1["Mitigation: Controlled Environment & Airplane Mode"]
+            M2["Mitigation: Central Tendency (Median) Reporting"]
+            M3["Mitigation: Heterogeneous Device Selection Matrix"]
+            M4["Mitigation: Interquartile Range Filtering"]
+
+            I1 --> M1
+            I2 --> M1
+            I3 --> M2
+            I4 --> M2
+            I5 --> M3
+            I6 --> M3
+            I7 --> M4
+            I8 --> M4
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <h3 class="section-title">Rumus Evaluasi Kinerja (Key Performance Indicators)</h3>
+    <section class="formula">
+      <div class="formula-item">
+        <b>End-to-end Response Time</b><br />
+        <code>L_e2e = T6 - T1</code>
+      </div>
+      <div class="formula-item">
+        <b>Authorization Overhead</b><br />
+        <code>L_perm = T2 - T1</code>
+      </div>
+      <div class="formula-item">
+        <b>API Extraction Latency</b><br />
+        <code>L_hc_fetch = T3 - T2</code>
+      </div>
+      <div class="formula-item">
+        <b>Data Transformation Latency</b><br />
+        <code>L_norm = T4 - T3</code>
+      </div>
+      <div class="formula-item">
+        <b>Diagnostic Computation Latency</b><br />
+        <code>L_assess = T5 - T4</code>
+      </div>
+      <div class="formula-item">
+        <b>Graphics Render Latency</b><br />
+        <code>L_render = T6 - T5</code>
+      </div>
+      <div class="formula-item">
+        <b>Memory Footprint Growth</b><br />
+        <code>Delta_RAM_peak = RAM_max - RAM_baseline</code>
+      </div>
+      <div class="formula-item">
+        <b>Central Processing Saturation</b><br />
+        <code>CPU_mean = (∑ CPU_i) / n</code>
+      </div>
+    </section>
+
+    <p class="footer-note">
+      Disusun untuk keperluan dokumentasi akademik dan karya tulis ilmiah. Representasi visual menggunakan standar diagram warna netral (grayscale).
+    </p>
+  </main>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+    mermaid.initialize({
+      startOnLoad: true,
+      securityLevel: 'loose',
+      theme: 'base',
+      themeVariables: {
+        primaryColor: '#ffffff',
+        primaryTextColor: '#000000',
+        primaryBorderColor: '#000000',
+        lineColor: '#000000',
+        secondaryColor: '#f9f9f9',
+        tertiaryColor: '#ffffff',
+        fontFamily: '"Times New Roman", Times, serif',
+        edgeLabelBackground: '#ffffff',
+        clusterBkg: '#ffffff',
+        clusterBorder: '#000000'
+      }
+    });
+  </script>
+</body>
+
+</html>

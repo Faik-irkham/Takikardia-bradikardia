@@ -11,6 +11,7 @@ import '../../domain/entities/health_sensor_diagnostic_entity.dart';
 import '../bloc/health_sync_bloc.dart';
 import '../bloc/health_sync_event.dart';
 import '../bloc/health_sync_state.dart';
+import 'warning_latency_page.dart';
 
 class HealthSyncPage extends StatelessWidget {
   const HealthSyncPage({super.key});
@@ -181,24 +182,6 @@ class HealthSyncPage extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              flex: 4,
-              child: FilledButton.icon(
-                onPressed: () {
-                  context.read<HealthSyncBloc>().add(
-                    const HealthSyncRequested(),
-                  );
-                },
-                icon: const Icon(Icons.cloud_sync),
-                label: const Text('Sinkron'),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  backgroundColor: Colors.blue[600],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 1,
               child: Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -206,24 +189,57 @@ class HealthSyncPage extends StatelessWidget {
                   ),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: IconButton(
+                child: TextButton.icon(
                   onPressed: () {
                     context.read<HealthSyncBloc>().add(const HealthSyncReset());
                   },
                   icon: const Icon(Icons.delete_sweep, color: Colors.white),
-                  tooltip: 'Bersihkan data',
+                  label: const Text(
+                    'Bersihkan data',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Colors.indigo[400]!, Colors.indigo[600]!],
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: TextButton.icon(
+                  onPressed: () {
+                    final bloc = context.read<HealthSyncBloc>();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => BlocProvider.value(
+                          value: bloc,
+                          child: const WarningLatencyPage(),
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.timer_outlined, color: Colors.white),
+                  label: const Text(
+                    'Uji Latensi',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
                 ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
-        Text(
-          'Aplikasi otomatis memperbarui data terbaru setiap 15 detik selama halaman terbuka.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
-        ),
+        const _AutoSyncStatusCard(),
       ],
     );
   }
@@ -305,7 +321,7 @@ class _WarningCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Peringatan Dini Aritmia',
+                      'Peringatan Dini Jantung',
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: Colors.grey[700],
                         fontWeight: FontWeight.w700,
@@ -324,6 +340,21 @@ class _WarningCard extends StatelessWidget {
               ),
             ],
           ),
+          if (warning.categories.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: warning.categories
+                  .map(
+                    (category) => _CategoryChip(
+                      category: category,
+                      accentColor: warningColor,
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          ],
           const SizedBox(height: 14),
           Text(
             warning.message,
@@ -390,6 +421,139 @@ class _WarningCard extends StatelessWidget {
       ArrhythmiaWarningLevel.elevated => Icons.warning_amber_outlined,
       ArrhythmiaWarningLevel.high => Icons.report_problem_outlined,
       ArrhythmiaWarningLevel.critical => Icons.emergency,
+    };
+  }
+}
+
+/// Kartu kecil yang menunjukkan status auto-sync beserta mode aktifnya
+/// (foreground vs background). Ikut rebuild saat lifecycle aplikasi berubah.
+class _AutoSyncStatusCard extends StatefulWidget {
+  const _AutoSyncStatusCard();
+
+  @override
+  State<_AutoSyncStatusCard> createState() => _AutoSyncStatusCardState();
+}
+
+class _AutoSyncStatusCardState extends State<_AutoSyncStatusCard>
+    with WidgetsBindingObserver {
+  AppLifecycleState? _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = WidgetsBinding.instance.lifecycleState;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    setState(() => _lifecycle = state);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isForeground = _lifecycle == AppLifecycleState.resumed ||
+        _lifecycle == null;
+    final label = isForeground
+        ? 'Foreground aktif · refresh tiap 1 menit'
+        : 'Background aktif · refresh tiap 5 menit (Workmanager)';
+    final detail = isForeground
+        ? 'Saat aplikasi tertutup, Workmanager tetap sync tiap ±15 menit dan '
+            'mengirim notifikasi jika ada peringatan.'
+        : 'Aplikasi di latar belakang. Notifikasi akan muncul bila ada '
+            'peringatan baru.';
+    final color = isForeground ? Colors.green : Colors.blueGrey;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isForeground
+                ? Icons.flash_on_rounded
+                : Icons.cloud_sync_outlined,
+            color: color,
+            size: 18,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  style: TextStyle(
+                    color: Colors.grey[700],
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chip kategori klinis (takikardia / bradikardia / aritmia).
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({required this.category, required this.accentColor});
+
+  final ArrhythmiaWarningCategory category;
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(_iconFor(category), size: 14, color: accentColor),
+          const SizedBox(width: 6),
+          Text(
+            categoryLabel(category),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: accentColor,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  IconData _iconFor(ArrhythmiaWarningCategory category) {
+    return switch (category) {
+      ArrhythmiaWarningCategory.tachycardia => Icons.trending_up,
+      ArrhythmiaWarningCategory.bradycardia => Icons.trending_down,
+      ArrhythmiaWarningCategory.arrhythmia => Icons.shuffle,
     };
   }
 }
@@ -473,7 +637,7 @@ class _StatusCard extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            'Live aktif · refresh 15 detik',
+                            'Live aktif · refresh tiap 1 menit',
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
                                   color: Colors.green[800],

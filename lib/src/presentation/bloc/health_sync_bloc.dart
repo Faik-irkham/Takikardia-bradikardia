@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/background/notification_service.dart';
 import '../../core/error/health_failures.dart';
 import '../../data/services/supabase_sync_service.dart';
+import '../../data/services/warning_latency_tracker.dart';
 import '../../domain/entities/arrhythmia_warning_entity.dart';
 import '../../domain/entities/health_metric_entity.dart';
 import '../../domain/entities/health_sensor_diagnostic_entity.dart';
@@ -13,12 +16,14 @@ import '../../domain/usecases/sync_health_data_usecase.dart';
 import 'health_sync_event.dart';
 import 'health_sync_state.dart';
 
-class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
+class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with WidgetsBindingObserver {
   HealthSyncBloc({
     required SyncHealthDataUseCase syncHealthDataUseCase,
     required SupabaseSyncService supabaseSyncService,
+    WarningLatencyTracker? warningLatencyTracker,
   }) : _syncHealthDataUseCase = syncHealthDataUseCase,
        _supabaseSyncService = supabaseSyncService,
+       _warningLatencyTracker = warningLatencyTracker ?? WarningLatencyTracker(),
        _warningAssessor = const ArrhythmiaWarningAssessor(),
        super(const HealthSyncState()) {
     on<HealthSyncRequested>(_onHealthSyncRequested);
@@ -26,18 +31,42 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
     on<HealthConnectInstallRequested>(_onHealthConnectInstallRequested);
     on<HealthLiveModeToggled>(_onHealthLiveModeToggled);
 
+    WidgetsBinding.instance.addObserver(this);
     _startAutoRefreshTimer();
     add(const HealthSyncRequested(lookback: _autoSeedLookback));
   }
 
   final SyncHealthDataUseCase _syncHealthDataUseCase;
   final SupabaseSyncService _supabaseSyncService;
+  final WarningLatencyTracker _warningLatencyTracker;
   final ArrhythmiaWarningAssessor _warningAssessor;
   Timer? _liveRefreshTimer;
+  int _consecutiveRateLimitErrors = 0;
+  bool _isAppInForeground = true;
 
-  static const Duration _autoRefreshInterval = Duration(seconds: 15);
+  // State untuk dedup notifikasi lokal saat foreground.
+  ArrhythmiaWarningLevel _lastNotifiedLevel = ArrhythmiaWarningLevel.none;
+  Set<ArrhythmiaWarningCategory> _lastNotifiedCategories =
+      const <ArrhythmiaWarningCategory>{};
+
+  /// Akses ke tracker latensi warning untuk monitoring dan pengujian.
+  WarningLatencyTracker get warningLatencyTracker => _warningLatencyTracker;
+
+  /// Apakah aplikasi sedang di foreground. Berguna agar UI bisa menampilkan
+  /// indikator mode auto-refresh (1 menit foreground, 5 menit background).
+  bool get isAppInForeground => _isAppInForeground;
+
+  // Sesuai dokumentasi Android Health Connect:
+  // "Rate limiting applies to all Health Connect API calls."
+  // "Avoid calling Health Connect APIs more frequently than necessary."
+  // Foreground: 1 menit untuk monitoring real-time
+  // Background: 5 menit untuk efisiensi baterai
+  static const int _maxBackoffMultiplier = 4; // Max 4 menit (1m * 4) untuk foreground
+  static const Duration _foregroundRefreshInterval = Duration(minutes: 1);
+  static const Duration _backgroundRefreshInterval = Duration(minutes: 5);
+
   static const Duration _autoRefreshLookback = Duration(minutes: 15);
-  static const Duration _autoSeedLookback = Duration(hours: 24);
+  static const Duration _autoSeedLookback = Duration(days: 7);
 
   Future<void> _onHealthSyncRequested(
     HealthSyncRequested event,
@@ -63,7 +92,20 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
         endTime: event.endTime,
         lookback: event.lookback,
       );
+      // Waktu persis setelah data diterima dari Health Connect.
+      final fetchCompletedAt = DateTime.now();
       final diagnostics = await _syncHealthDataUseCase.getLastDiagnostics();
+
+      // Reset rate limit counter jika berhasil
+      _consecutiveRateLimitErrors = 0;
+
+      // Jika background refresh dan tidak ada data baru, skip update
+      if (event.backgroundRefresh && fetchedMetrics.isEmpty) {
+        debugPrint(
+          '[HealthSyncBloc] Background refresh: tidak ada data baru, skip update',
+        );
+        return;
+      }
 
       final metrics = event.backgroundRefresh
           ? _mergeMetrics(state.metrics, fetchedMetrics)
@@ -87,12 +129,27 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
         return;
       }
 
+      final warning = _warningAssessor.assess(metrics);
+
+      // Catat latensi: dari timestamp data terbaru di Health Connect
+      // sampai warning ini muncul ke UI.
+      _warningLatencyTracker.onWarningEvaluated(
+        warning: warning,
+        metrics: metrics,
+        fetchCompletedAt: fetchCompletedAt,
+        warningDisplayedAt: DateTime.now(),
+      );
+
+      // Pop-out notifikasi lokal saat foreground juga, dengan dedup
+      // agar tidak spam setiap polling.
+      _maybeShowForegroundNotification(warning);
+
       emit(
         state.copyWith(
           status: HealthSyncStatus.success,
           metrics: metrics,
           diagnostics: diagnostics,
-          arrhythmiaWarning: _warningAssessor.assess(metrics),
+          arrhythmiaWarning: warning,
           syncedAt: DateTime.now(),
           clearError: true,
           isLiveModeEnabled: state.isLiveModeEnabled,
@@ -104,7 +161,7 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
       _uploadToSupabase(
         fetchedMetrics: fetchedMetrics,
         diagnostics: diagnostics,
-        warning: _warningAssessor.assess(metrics),
+        warning: warning,
         lookbackHours: event.lookback.inHours,
       );
     } on HealthConnectUnavailableFailure catch (failure) {
@@ -152,11 +209,26 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
         ),
       );
     } catch (error) {
+      // Deteksi rate limit error
+      final errorMsg = error.toString();
+      final isRateLimited = errorMsg.contains('Rate limited') ||
+                           errorMsg.contains('quota');
+
+      if (isRateLimited) {
+        _consecutiveRateLimitErrors++;
+        debugPrint(
+          '[HealthSyncBloc] Rate limit terdeteksi (${_consecutiveRateLimitErrors}x), restart timer dengan backoff',
+        );
+        _startAutoRefreshTimer(); // Restart dengan backoff
+      }
+
       if (event.backgroundRefresh && state.metrics.isNotEmpty) {
         emit(
           state.copyWith(
             status: HealthSyncStatus.success,
-            errorMessage: 'Gagal refresh realtime: $error',
+            errorMessage: isRateLimited
+                ? 'Rate limit tercapai, mengurangi frekuensi refresh...'
+                : 'Gagal refresh realtime: $error',
             arrhythmiaWarning: _warningAssessor.assess(state.metrics),
             isLiveModeEnabled: state.isLiveModeEnabled,
           ),
@@ -167,7 +239,9 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
       emit(
         state.copyWith(
           status: HealthSyncStatus.failure,
-          errorMessage: 'Terjadi error tidak terduga: $error',
+          errorMessage: isRateLimited
+              ? 'Rate limit tercapai. Silakan tunggu beberapa saat sebelum refresh lagi.'
+              : 'Terjadi error tidak terduga: $error',
           requiresHealthConnectInstall: false,
           arrhythmiaWarning: _warningAssessor.assess(state.metrics),
           isLiveModeEnabled: state.isLiveModeEnabled,
@@ -262,7 +336,28 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
 
   void _startAutoRefreshTimer() {
     _liveRefreshTimer?.cancel();
-    _liveRefreshTimer = Timer.periodic(_autoRefreshInterval, (_) {
+
+    // Sesuai dokumentasi Android: gunakan interval berbeda untuk foreground vs background
+    final baseInterval = _isAppInForeground
+        ? _foregroundRefreshInterval
+        : _backgroundRefreshInterval;
+
+    // Exponential backoff jika ada rate limit error
+    final backoffMultiplier = (_consecutiveRateLimitErrors > 0)
+        ? (1 << _consecutiveRateLimitErrors).clamp(1, _maxBackoffMultiplier)
+        : 1;
+    final interval = baseInterval * backoffMultiplier;
+
+    debugPrint(
+      '[HealthSyncBloc] Auto-refresh: ${_isAppInForeground ? 'foreground' : 'background'} mode, interval: ${interval.inSeconds}s',
+    );
+    if (backoffMultiplier > 1) {
+      debugPrint(
+        '[HealthSyncBloc] Dengan backoff: ${backoffMultiplier}x karena rate limit',
+      );
+    }
+
+    _liveRefreshTimer = Timer.periodic(interval, (_) {
       if (state.status == HealthSyncStatus.loading) {
         return;
       }
@@ -281,6 +376,37 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
     _liveRefreshTimer = null;
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+
+    final wasInForeground = _isAppInForeground;
+    _isAppInForeground = state == AppLifecycleState.resumed;
+
+    debugPrint(
+      '[HealthSyncBloc] App lifecycle: $state (foreground: $_isAppInForeground)',
+    );
+
+    // Restart timer dengan interval yang sesuai saat lifecycle berubah
+    if (wasInForeground != _isAppInForeground) {
+      debugPrint(
+        '[HealthSyncBloc] Lifecycle changed, restart timer dengan interval ${_isAppInForeground ? 'foreground' : 'background'}',
+      );
+      _startAutoRefreshTimer();
+
+      // Trigger immediate refresh saat app kembali ke foreground
+      if (_isAppInForeground) {
+        debugPrint('[HealthSyncBloc] App resumed, trigger immediate refresh');
+        add(
+          const HealthSyncRequested(
+            lookback: _autoRefreshLookback,
+            backgroundRefresh: true,
+          ),
+        );
+      }
+    }
+  }
+
   List<T> _mergeMetrics<T extends Object>(List<T> existing, List<T> incoming) {
     if (existing.isEmpty) {
       return incoming;
@@ -294,9 +420,49 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> {
     return merged.toList(growable: false);
   }
 
+  /// Tampilkan notifikasi lokal saat foreground hanya bila:
+  ///   - ada warning aktif, DAN
+  ///   - level/kategori berubah dari warning yang sebelumnya dinotifikasi.
+  ///
+  /// Dengan begitu pengguna tetap dapat alert meski layar mati atau aplikasi
+  /// tertutup via Workmanager, tanpa spam ketika polling foreground terus
+  /// menghasilkan warning yang sama.
+  void _maybeShowForegroundNotification(ArrhythmiaWarningEntity warning) {
+    if (!warning.hasAlert) {
+      _lastNotifiedLevel = ArrhythmiaWarningLevel.none;
+      _lastNotifiedCategories = const <ArrhythmiaWarningCategory>{};
+      return;
+    }
+
+    final isSameLevel = warning.level == _lastNotifiedLevel;
+    final isSameCats = _setEquals(warning.categories, _lastNotifiedCategories);
+    if (isSameLevel && isSameCats) {
+      return;
+    }
+
+    _lastNotifiedLevel = warning.level;
+    _lastNotifiedCategories = Set.unmodifiable(warning.categories);
+
+    // Fire-and-forget: notifikasi tidak boleh memblokir update UI.
+    unawaited(
+      NotificationService.instance.showWarningNotification(warning),
+    );
+  }
+
+  bool _setEquals(Set<Object?> a, Set<Object?> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (final item in a) {
+      if (!b.contains(item)) return false;
+    }
+    return true;
+  }
+
   @override
   Future<void> close() {
+    WidgetsBinding.instance.removeObserver(this);
     _stopAutoRefreshTimer();
+    _warningLatencyTracker.dispose();
     return super.close();
   }
 }

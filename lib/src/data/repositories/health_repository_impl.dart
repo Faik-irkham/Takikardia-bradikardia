@@ -2,7 +2,8 @@ import 'dart:isolate';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+// import 'package:flutter/services.dart'; // SDK FitCloud — dinonaktifkan, gunakan Health Connect
+// ignore_for_file: unused_field, unused_element
 
 import 'package:health/health.dart';
 
@@ -15,9 +16,10 @@ import '../models/health_metric_model.dart';
 class HealthRepositoryImpl implements IHealthRepository {
   HealthRepositoryImpl({Health? health}) : _health = health ?? Health();
 
-  static const MethodChannel _fitCloudBridgeChannel = MethodChannel(
-    'com.example.health_data/fitcloud_bridge',
-  );
+  // SDK FitCloud — dinonaktifkan, gunakan Health Connect
+  // static const MethodChannel _fitCloudBridgeChannel = MethodChannel(
+  //   'com.example.health_data/fitcloud_bridge',
+  // );
 
   final Health _health;
   bool _isConfigured = false;
@@ -25,21 +27,33 @@ class HealthRepositoryImpl implements IHealthRepository {
   bool _hasHealthDataHistoryAccess = false;
   List<HealthSensorDiagnosticEntity> _lastDiagnostics = const [];
 
-  static const Set<HealthMetricType> _nativeFallbackMetrics = {
-    HealthMetricType.bloodPressure,
-    HealthMetricType.bodyTemperature,
-    HealthMetricType.oxygenSaturation,
-    HealthMetricType.distance,
-    HealthMetricType.heartRate,
-    HealthMetricType.sleep,
-    HealthMetricType.steps,
-  };
+  // Cache untuk permission agar tidak perlu check setiap kali
+  List<HealthDataType>? _cachedGrantedTypes;
+  DateTime? _lastPermissionCheck;
+  static const Duration _permissionCacheDuration = Duration(minutes: 30);
 
-  static const Set<HealthMetricType> _nativePrioritySparseMetrics = {
-    HealthMetricType.bodyTemperature,
-    HealthMetricType.oxygenSaturation,
-    HealthMetricType.sleep,
-  };
+  // Tracking untuk change detection
+  DateTime? _lastSuccessfulFetchTime;
+  DateTime? _lastFetchAttemptTime;
+  static const Duration _minFetchInterval = Duration(seconds: 10);
+
+  // SDK FitCloud — dinonaktifkan, gunakan Health Connect
+  // static const Set<HealthMetricType> _nativeFallbackMetrics = {
+  //   HealthMetricType.bloodPressure,
+  //   HealthMetricType.bodyTemperature,
+  //   HealthMetricType.oxygenSaturation,
+  //   HealthMetricType.distance,
+  //   HealthMetricType.heartRate,
+  //   HealthMetricType.sleep,
+  //   HealthMetricType.steps,
+  // };
+
+  // SDK FitCloud — dinonaktifkan, gunakan Health Connect
+  // static const Set<HealthMetricType> _nativePrioritySparseMetrics = {
+  //   HealthMetricType.bodyTemperature,
+  //   HealthMetricType.oxygenSaturation,
+  //   HealthMetricType.sleep,
+  // };
 
   static const List<HealthDataType> _fetchTypesAndroid = [
     HealthDataType.ACTIVE_ENERGY_BURNED,
@@ -109,22 +123,56 @@ class HealthRepositoryImpl implements IHealthRepository {
   ];
 
   static const Duration _sparseMetricsFallbackLookback = Duration(days: 30);
-  static const Duration _sparseMetricsExtendedLookback = Duration(days: 180);
   static const Duration _sparseMetricsMaxLookback = Duration(days: 365 * 3);
-  static const Duration _nativeRealtimeThreshold = Duration(minutes: 15);
-  static const Duration _nativeRealtimeSparseLookback = Duration(hours: 6);
+  // SDK FitCloud — dinonaktifkan, gunakan Health Connect
+  // static const Duration _nativeRealtimeThreshold = Duration(minutes: 15);
+  // static const Duration _nativeRealtimeSparseLookback = Duration(hours: 6);
+  static const Duration _backgroundRefreshThreshold = Duration(minutes: 15);
 
   @override
   Future<List<HealthMetricEntity>> fetchLast24HoursMetrics({
     DateTime? endTime,
-    Duration lookback = const Duration(hours: 24),
+    Duration lookback = const Duration(days: 7), // Default 7 hari
   }) async {
     await _ensureConfigured();
 
     final now = endTime ?? DateTime.now();
-    final from = now.subtract(lookback);
-    final isNativeRealtimeRequest =
-        Platform.isAndroid && lookback <= _nativeRealtimeThreshold;
+
+    // Untuk background refresh, hanya ambil data baru sejak fetch terakhir
+    final isBackgroundRefresh = lookback <= _backgroundRefreshThreshold;
+
+    // Skip jika fetch terlalu sering (throttling)
+    if (isBackgroundRefresh && _lastFetchAttemptTime != null) {
+      final timeSinceLastAttempt = now.difference(_lastFetchAttemptTime!);
+      if (timeSinceLastAttempt < _minFetchInterval) {
+        debugPrint(
+          '[HealthRepo] Skip fetch: terlalu cepat (${timeSinceLastAttempt.inSeconds}s < ${_minFetchInterval.inSeconds}s)',
+        );
+        return const []; // Return empty, bloc akan skip update
+      }
+    }
+
+    _lastFetchAttemptTime = now;
+
+    DateTime from;
+
+    if (isBackgroundRefresh && _lastSuccessfulFetchTime != null) {
+      // Hanya ambil data yang lebih baru dari fetch terakhir
+      from = _lastSuccessfulFetchTime!;
+      debugPrint(
+        '[HealthRepo] Background refresh: hanya ambil data baru sejak ${from.toIso8601String()}',
+      );
+    } else {
+      // Full fetch untuk initial load atau manual refresh
+      from = now.subtract(lookback);
+      debugPrint(
+        '[HealthRepo] Full fetch: ambil data dari ${from.toIso8601String()}',
+      );
+    }
+
+    // SDK FitCloud — dinonaktifkan, gunakan Health Connect
+    // final isNativeRealtimeRequest =
+    //     Platform.isAndroid && lookback <= _backgroundRefreshThreshold;
 
     final grantedTypes = await _requestPermissions();
     final permissionByMetric = {
@@ -157,9 +205,20 @@ class HealthRepositoryImpl implements IHealthRepository {
       );
     }
 
+    // SDK FitCloud — dinonaktifkan, gunakan Health Connect
+    // if (!hasHealthPermissions && Platform.isAndroid) {
+    //   debugPrint(
+    //     '[HealthRepo] Permission Health Connect kosong, lanjutkan dengan fallback native FitCloud.',
+    //   );
+    // }
     if (!hasHealthPermissions && Platform.isAndroid) {
-      debugPrint(
-        '[HealthRepo] Permission Health Connect kosong, lanjutkan dengan fallback native FitCloud.',
+      _lastDiagnostics = _buildDiagnostics(
+        permissionByMetric: permissionByMetric,
+        rows24hByMetric: rows24hByMetric,
+        rowsFallbackByMetric: rowsFallbackByMetric,
+      );
+      throw const PermissionDeniedFailure(
+        'Tidak ada permission health data yang disetujui. Silakan izinkan minimal satu sensor di Health Connect.',
       );
     }
 
@@ -172,6 +231,9 @@ class HealthRepositoryImpl implements IHealthRepository {
       debugPrint(
         '[HealthRepo] Mulai fetch data kesehatan dari $from sampai $now',
       );
+      debugPrint(
+        '[HealthRepo] Mode: ${isBackgroundRefresh ? 'background refresh (incremental)' : 'full fetch'}',
+      );
       if (Platform.isAndroid) {
         debugPrint(
           '[HealthRepo] History access status: ${hasHistoryAccess ? 'granted' : 'denied/not-required'}',
@@ -181,102 +243,133 @@ class HealthRepositoryImpl implements IHealthRepository {
         '[HealthRepo] Permission granted untuk ${grantedTypes.length} tipe: ${grantedTypes.map((t) => t.name).join(", ")}',
       );
 
-      for (final type in grantedTypes) {
-        if (isNativeRealtimeRequest) {
-          // Realtime mode uses direct native FitCloud snapshots instead of
-          // waiting for Health Connect batch writes from third-party apps.
-          continue;
-        }
+      // Fetch semua tipe sekaligus dalam satu call untuk menghindari rate limit.
+      // flutter_health memanggil getGrantedPermissions di setiap readRecords,
+      // sehingga loop per-tipe menghabiskan quota dengan cepat.
+      // Satu batch call = satu getGrantedPermissions + satu readRecords per tipe.
+      try {
+        debugPrint('[HealthRepo] → Batch fetch ${grantedTypes.length} tipe...');
+        final batchPoints = await _health.getHealthDataFromTypes(
+          startTime: from,
+          endTime: now,
+          types: grantedTypes,
+        );
+        points.addAll(batchPoints);
+        debugPrint('[HealthRepo] Batch fetch: ${batchPoints.length} rows');
 
-        try {
-          final typedPoints24h = await _health.getHealthDataFromTypes(
-            startTime: from,
-            endTime: now,
-            types: [type],
-          );
-          var typedPoints = typedPoints24h;
-          var rowsFallback = 0;
-
-          if (typedPoints.isEmpty && _isSparseMetricType(type)) {
-            final fallbackFrom = now.subtract(_sparseMetricsFallbackLookback);
-            typedPoints = await _health.getHealthDataFromTypes(
-              startTime: fallbackFrom,
-              endTime: now,
-              types: [type],
-            );
-            rowsFallback = typedPoints.length;
-
-            if (typedPoints.isEmpty && _needsLongHistoryLookup(type)) {
-              if (Platform.isAndroid && !hasHistoryAccess) {
-                debugPrint(
-                  '[HealthRepo] ${type.name}: lewati fallback >30 hari karena history access belum granted',
-                );
-              }
-
-              if (Platform.isAndroid && !hasHistoryAccess) {
-                // Health Connect membatasi pembacaan data lama tanpa history access.
-                debugPrint(
-                  '[HealthRepo] ${type.name}: 0 rows (24h) → ${typedPoints.length} rows (30d fallback)',
-                );
-                final metricType = _mapMetricType(type);
-                if (metricType != null) {
-                  rows24hByMetric[metricType] =
-                      (rows24hByMetric[metricType] ?? 0) +
-                      typedPoints24h.length;
-                  rowsFallbackByMetric[metricType] =
-                      (rowsFallbackByMetric[metricType] ?? 0) + rowsFallback;
-                }
-                points.addAll(typedPoints);
-                continue;
-              }
-
-              final extendedFrom = now.subtract(_sparseMetricsExtendedLookback);
-              typedPoints = await _health.getHealthDataFromTypes(
-                startTime: extendedFrom,
-                endTime: now,
-                types: [type],
-              );
-              rowsFallback = typedPoints.length;
-              debugPrint(
-                '[HealthRepo] ${type.name}: 0 rows (24h) → ${typedPoints.length} rows (180d fallback)',
-              );
-
-              if (typedPoints.isEmpty) {
-                final maxFrom = now.subtract(_sparseMetricsMaxLookback);
-                typedPoints = await _health.getHealthDataFromTypes(
-                  startTime: maxFrom,
-                  endTime: now,
-                  types: [type],
-                );
-                rowsFallback = typedPoints.length;
-                debugPrint(
-                  '[HealthRepo] ${type.name}: 0 rows (180d) → ${typedPoints.length} rows (3y fallback)',
-                );
-              }
-            } else {
-              debugPrint(
-                '[HealthRepo] ${type.name}: 0 rows (24h) → ${typedPoints.length} rows (30d fallback)',
-              );
-            }
-          } else {
-            debugPrint('[HealthRepo] ${type.name}: ${typedPoints.length} rows');
-          }
-
-          final metricType = _mapMetricType(type);
+        // Update rows24hByMetric dari batch result
+        for (final point in batchPoints) {
+          final metricType = _mapMetricType(point.type);
           if (metricType != null) {
             rows24hByMetric[metricType] =
-                (rows24hByMetric[metricType] ?? 0) + typedPoints24h.length;
-            rowsFallbackByMetric[metricType] =
-                (rowsFallbackByMetric[metricType] ?? 0) + rowsFallback;
+                (rows24hByMetric[metricType] ?? 0) + 1;
           }
+        }
+      } catch (error) {
+        debugPrint('[HealthRepo] ✗ Batch fetch gagal: $error');
+      }
 
-          points.addAll(typedPoints);
-        } catch (error) {
-          debugPrint('[HealthRepo] ✗ Error fetch ${type.name}: $error');
+      // Fallback untuk sparse metrics (suhu, SpO2, sleep) jika tidak ada data.
+      // Hanya untuk full fetch, bukan background refresh.
+      if (!isBackgroundRefresh) {
+        final sparseTypes = grantedTypes
+            .where(_isSparseMetricType)
+            .toList(growable: false);
+
+        final sparseWithNoData = sparseTypes
+            .where((type) {
+              final metricType = _mapMetricType(type);
+              return metricType != null &&
+                  (rows24hByMetric[metricType] ?? 0) == 0;
+            })
+            .toList(growable: false);
+
+        if (sparseWithNoData.isNotEmpty) {
+          debugPrint(
+            '[HealthRepo] Fallback 30d untuk ${sparseWithNoData.length} sparse types: ${sparseWithNoData.map((t) => t.name).join(", ")}',
+          );
+          try {
+            final fallbackFrom = now.subtract(_sparseMetricsFallbackLookback);
+            final fallbackPoints = await _health.getHealthDataFromTypes(
+              startTime: fallbackFrom,
+              endTime: now,
+              types: sparseWithNoData,
+            );
+            points.addAll(fallbackPoints);
+            debugPrint(
+              '[HealthRepo] Fallback 30d: ${fallbackPoints.length} rows',
+            );
+
+            for (final point in fallbackPoints) {
+              final metricType = _mapMetricType(point.type);
+              if (metricType != null) {
+                rowsFallbackByMetric[metricType] =
+                    (rowsFallbackByMetric[metricType] ?? 0) + 1;
+              }
+            }
+
+            // Extended fallback jika masih kosong dan history access granted
+            if (fallbackPoints.isEmpty && hasHistoryAccess) {
+              final stillEmpty = sparseWithNoData
+                  .where((type) {
+                    final metricType = _mapMetricType(type);
+                    return metricType != null &&
+                        (rowsFallbackByMetric[metricType] ?? 0) == 0;
+                  })
+                  .toList(growable: false);
+
+              if (stillEmpty.isNotEmpty) {
+                debugPrint(
+                  '[HealthRepo] Fallback 3y untuk ${stillEmpty.length} tipe: ${stillEmpty.map((t) => t.name).join(", ")}',
+                );
+                try {
+                  final maxFrom = now.subtract(_sparseMetricsMaxLookback);
+                  final extendedPoints = await _health.getHealthDataFromTypes(
+                    startTime: maxFrom,
+                    endTime: now,
+                    types: stillEmpty,
+                  );
+                  points.addAll(extendedPoints);
+                  debugPrint(
+                    '[HealthRepo] Fallback 3y: ${extendedPoints.length} rows',
+                  );
+
+                  for (final point in extendedPoints) {
+                    final metricType = _mapMetricType(point.type);
+                    if (metricType != null) {
+                      rowsFallbackByMetric[metricType] =
+                          (rowsFallbackByMetric[metricType] ?? 0) + 1;
+                    }
+                  }
+                } catch (error) {
+                  debugPrint('[HealthRepo] ✗ Fallback 3y gagal: $error');
+                }
+              }
+            }
+          } catch (error) {
+            debugPrint('[HealthRepo] ✗ Fallback 30d gagal: $error');
+          }
         }
       }
 
       debugPrint('[HealthRepo] Total data points diambil: ${points.length}');
+      debugPrint('[HealthRepo] Health Connect rows: ${points.length}');
+
+      // Log breakdown per metric type
+      final countByMetric = <HealthMetricType, int>{};
+      for (final point in points) {
+        final metricType = _mapMetricType(point.type);
+        if (metricType != null) {
+          countByMetric[metricType] = (countByMetric[metricType] ?? 0) + 1;
+        }
+      }
+      if (countByMetric.isNotEmpty) {
+        debugPrint('[HealthRepo] Breakdown per metric:');
+        for (final entry in countByMetric.entries) {
+          debugPrint('[HealthRepo]   ${entry.key.name}: ${entry.value} rows');
+        }
+      }
+
       _logSourceCoverage(points);
 
       final healthConnectRows = points
@@ -284,37 +377,34 @@ class HealthRepositoryImpl implements IHealthRepository {
           .whereType<Map<String, Object?>>()
           .toList(growable: false);
 
-      final usableHealthConnectRowsByMetric = _countUsableRowsByMetric(
-        healthConnectRows,
-      );
-
-      final nativeFallbackRows = await _fetchNativeFitCloudFallback(
-        startTime: isNativeRealtimeRequest
-            ? now.subtract(_nativeRealtimeSparseLookback)
-            : now.subtract(_sparseMetricsMaxLookback),
-        endTime: now,
-        realtimeOnly: isNativeRealtimeRequest,
-        permissionByMetric: permissionByMetric,
-        usableHealthConnectRowsByMetric: usableHealthConnectRowsByMetric,
-        rowsFallbackByMetric: rowsFallbackByMetric,
-      );
-
-      if (nativeFallbackRows.isNotEmpty) {
-        debugPrint(
-          '[HealthRepo] Native fallback FitCloud menambah ${nativeFallbackRows.length} rows',
-        );
-      }
-
-      if (!hasHealthPermissions && nativeFallbackRows.isEmpty) {
-        _lastDiagnostics = _buildDiagnostics(
-          permissionByMetric: permissionByMetric,
-          rows24hByMetric: rows24hByMetric,
-          rowsFallbackByMetric: rowsFallbackByMetric,
-        );
-        throw const PermissionDeniedFailure(
-          'Permission Health Connect belum diberikan dan fallback native FitCloud belum mengembalikan data.',
-        );
-      }
+      // SDK FitCloud — dinonaktifkan, gunakan Health Connect
+      // final usableHealthConnectRowsByMetric = _countUsableRowsByMetric(healthConnectRows);
+      // final nativeFallbackRows = await _fetchNativeFitCloudFallback(
+      //   startTime: isNativeRealtimeRequest
+      //       ? now.subtract(_nativeRealtimeSparseLookback)
+      //       : now.subtract(_sparseMetricsMaxLookback),
+      //   endTime: now,
+      //   realtimeOnly: isNativeRealtimeRequest,
+      //   permissionByMetric: permissionByMetric,
+      //   usableHealthConnectRowsByMetric: usableHealthConnectRowsByMetric,
+      //   rowsFallbackByMetric: rowsFallbackByMetric,
+      // );
+      // if (nativeFallbackRows.isNotEmpty) {
+      //   debugPrint(
+      //     '[HealthRepo] Native fallback FitCloud menambah ${nativeFallbackRows.length} rows',
+      //   );
+      // }
+      // if (!hasHealthPermissions && nativeFallbackRows.isEmpty) {
+      //   _lastDiagnostics = _buildDiagnostics(
+      //     permissionByMetric: permissionByMetric,
+      //     rows24hByMetric: rows24hByMetric,
+      //     rowsFallbackByMetric: rowsFallbackByMetric,
+      //   );
+      //   throw const PermissionDeniedFailure(
+      //     'Permission Health Connect belum diberikan dan fallback native FitCloud belum mengembalikan data.',
+      //   );
+      // }
+      final nativeFallbackRows = <Map<String, Object?>>[];
 
       _lastDiagnostics = _buildDiagnostics(
         permissionByMetric: permissionByMetric,
@@ -327,9 +417,31 @@ class HealthRepositoryImpl implements IHealthRepository {
         ...nativeFallbackRows,
       ];
 
+      debugPrint(
+        '[HealthRepo] Total raw entries sebelum deduplikasi: ${rawEntries.length} (HC: ${healthConnectRows.length})',
+      );
+
       final normalizedMaps = await Isolate.run<List<Map<String, Object?>>>(() {
         return _normalizeAndDeduplicate(rawEntries);
       });
+
+      debugPrint(
+        '[HealthRepo] Total metrics setelah normalisasi & deduplikasi: ${normalizedMaps.length}',
+      );
+
+      // Update tracking untuk change detection
+      final hasNewData = isBackgroundRefresh
+          ? normalizedMaps.isNotEmpty
+          : true; // Full fetch selalu dianggap ada data
+
+      if (hasNewData) {
+        _lastSuccessfulFetchTime = now;
+        debugPrint(
+          '[HealthRepo] Update last fetch time: ${now.toIso8601String()}, count: ${normalizedMaps.length}',
+        );
+      } else {
+        debugPrint('[HealthRepo] Tidak ada data baru sejak fetch terakhir');
+      }
 
       return normalizedMaps
           .map(HealthMetricModel.fromNormalizedMap)
@@ -362,6 +474,17 @@ class HealthRepositoryImpl implements IHealthRepository {
   }
 
   Future<List<HealthDataType>> _requestPermissions() async {
+    // Gunakan cache jika masih valid untuk menghindari rate limiting
+    if (_cachedGrantedTypes != null && _lastPermissionCheck != null) {
+      final cacheAge = DateTime.now().difference(_lastPermissionCheck!);
+      if (cacheAge < _permissionCacheDuration) {
+        debugPrint(
+          '[HealthRepo] Menggunakan cached permissions (age: ${cacheAge.inSeconds}s)',
+        );
+        return _cachedGrantedTypes!;
+      }
+    }
+
     try {
       if (Platform.isAndroid) {
         final status = await _health.getHealthConnectSdkStatus();
@@ -388,46 +511,59 @@ class HealthRepositoryImpl implements IHealthRepository {
       );
 
       final grantedTypes = <HealthDataType>{};
-      final deniedTypes = <String>[];
-      final errorTypes = <String, String>{};
 
-      // Request per tipe untuk menghindari mismatch panjang types/permissions.
-      for (final type in permissionTypes) {
-        try {
-          debugPrint('[HealthRepo] Meminta permission untuk: ${type.name}');
-          final alreadyGranted = await _health.hasPermissions(
-            [type],
-            permissions: const [HealthDataAccess.READ],
-          );
+      try {
+        final allPermissions = List.filled(
+          permissionTypes.length,
+          HealthDataAccess.READ,
+        );
 
-          if (alreadyGranted == true) {
-            final expandedTypes = _expandFetchTypes(type);
-            grantedTypes.addAll(expandedTypes);
-            debugPrint(
-              '[HealthRepo] ✓ Permission sudah aktif untuk ${type.name} → ${expandedTypes.map((t) => t.name).join(", ")}',
-            );
-            continue;
+        final allGranted = await _health.hasPermissions(
+          permissionTypes,
+          permissions: allPermissions,
+        );
+
+        if (allGranted == true) {
+          // Semua permission sudah granted
+          for (final type in permissionTypes) {
+            grantedTypes.addAll(_expandFetchTypes(type));
           }
-
-          final requested = await _health.requestAuthorization(
-            [type],
-            permissions: const [HealthDataAccess.READ],
+          debugPrint('[HealthRepo] ✓ Semua permission sudah aktif');
+        } else {
+          // Request semua sekaligus — satu dialog untuk semua permission
+          debugPrint('[HealthRepo] Meminta semua permission sekaligus...');
+          await _health.requestAuthorization(
+            permissionTypes,
+            permissions: allPermissions,
           );
-          if (requested) {
-            final expandedTypes = _expandFetchTypes(type);
-            grantedTypes.addAll(expandedTypes);
-            debugPrint(
-              '[HealthRepo] ✓ Permission granted untuk ${type.name} → ${expandedTypes.map((t) => t.name).join(", ")}',
-            );
-          } else {
-            deniedTypes.add(type.name);
-            debugPrint('[HealthRepo] ✗ Permission denied untuk: ${type.name}');
+          // Setelah request, asumsikan semua granted.
+          // Verifikasi per-tipe dihindari karena setiap panggilan hasPermissions
+          // menghabiskan quota Health Connect (getGrantedPermissions).
+          // Health Connect akan menolak readRecords individual jika permission tidak ada.
+          for (final type in permissionTypes) {
+            grantedTypes.addAll(_expandFetchTypes(type));
           }
-        } catch (error, stacktrace) {
-          errorTypes[type.name] = error.toString();
+          debugPrint('[HealthRepo] Permission diminta, lanjutkan fetch');
+        }
+      } catch (error) {
+        final errorMsg = error.toString();
+        if (errorMsg.contains('Rate limited') || errorMsg.contains('quota')) {
+          debugPrint('[HealthRepo] ⚠ Rate limited saat check permission batch');
+          if (_cachedGrantedTypes != null) {
+            debugPrint(
+              '[HealthRepo] Menggunakan cached permissions karena rate limit',
+            );
+            return _cachedGrantedTypes!;
+          }
+          // Cache kosong — asumsikan semua granted, fetch akan gagal gracefully
           debugPrint(
-            '[HealthRepo] ⚠ Error saat request ${type.name}: $error\n$stacktrace',
+            '[HealthRepo] ⚠ Cache kosong, asumsikan semua permission granted',
           );
+          for (final type in permissionTypes) {
+            grantedTypes.addAll(_expandFetchTypes(type));
+          }
+        } else {
+          debugPrint('[HealthRepo] ⚠ Error saat request permission: $error');
         }
       }
 
@@ -435,14 +571,7 @@ class HealthRepositoryImpl implements IHealthRepository {
       debugPrint(
         '[HealthRepo] ✓ Di-grant: ${grantedTypes.isNotEmpty ? grantedTypes.map((t) => t.name).join(", ") : "TIDAK ADA"}',
       );
-      if (deniedTypes.isNotEmpty) {
-        debugPrint('[HealthRepo] ✗ Di-deny: ${deniedTypes.join(", ")}');
-      }
-      if (errorTypes.isNotEmpty) {
-        for (final entry in errorTypes.entries) {
-          debugPrint('[HealthRepo] ⚠ Error di ${entry.key}: ${entry.value}');
-        }
-      }
+      debugPrint('[HealthRepo] Total granted: ${grantedTypes.length} tipe');
 
       if (grantedTypes.isEmpty) {
         debugPrint(
@@ -450,8 +579,40 @@ class HealthRepositoryImpl implements IHealthRepository {
         );
       }
 
-      return grantedTypes.toList(growable: false);
+      // Cache hasil permission check
+      final grantedList = grantedTypes.toList(growable: false);
+      _cachedGrantedTypes = grantedList;
+      _lastPermissionCheck = DateTime.now();
+      debugPrint(
+        '[HealthRepo] Permission cached untuk ${_permissionCacheDuration.inMinutes} menit',
+      );
+
+      return grantedList;
     } catch (error) {
+      // Jika error dan ada cache, gunakan cache
+      if (_cachedGrantedTypes != null) {
+        debugPrint(
+          '[HealthRepo] Error saat request permission, menggunakan cache',
+        );
+        return _cachedGrantedTypes!;
+      }
+
+      final errorMsg = error.toString();
+      if (errorMsg.contains('Rate limited') || errorMsg.contains('quota')) {
+        // Rate limit saat cache kosong — asumsikan semua permission granted
+        // agar app tidak crash. Fetch individual akan gagal gracefully jika
+        // permission memang tidak ada.
+        debugPrint(
+          '[HealthRepo] ⚠ Rate limited saat cek permission & cache kosong, asumsikan semua granted',
+        );
+        final fallbackTypes = _permissionTypesForCurrentPlatform()
+            .expand(_expandFetchTypes)
+            .toList(growable: false);
+        _cachedGrantedTypes = fallbackTypes;
+        _lastPermissionCheck = DateTime.now();
+        return fallbackTypes;
+      }
+
       if (error is HealthFailure) {
         rethrow;
       }
@@ -581,180 +742,22 @@ class HealthRepositoryImpl implements IHealthRepository {
     };
   }
 
-  bool _needsNativeFitCloudFallback({
-    required Map<HealthMetricType, bool> permissionByMetric,
-    required Map<HealthMetricType, int> usableHealthConnectRowsByMetric,
-  }) {
-    for (final metricType in _nativeFallbackMetrics) {
-      final totalUsableRows = usableHealthConnectRowsByMetric[metricType] ?? 0;
-
-      if (totalUsableRows == 0 ||
-          _nativePrioritySparseMetrics.contains(metricType)) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  Future<List<Map<String, Object?>>> _fetchNativeFitCloudFallback({
-    required DateTime startTime,
-    required DateTime endTime,
-    required bool realtimeOnly,
-    required Map<HealthMetricType, bool> permissionByMetric,
-    required Map<HealthMetricType, int> usableHealthConnectRowsByMetric,
-    required Map<HealthMetricType, int> rowsFallbackByMetric,
-  }) async {
-    if (!Platform.isAndroid) {
-      return const [];
-    }
-
-    if (!_needsNativeFitCloudFallback(
-      permissionByMetric: permissionByMetric,
-      usableHealthConnectRowsByMetric: usableHealthConnectRowsByMetric,
-    )) {
-      return const [];
-    }
-
-    if (!await _ensureNativeFitCloudBlePermissions()) {
-      return const [];
-    }
-
-    try {
-      final response = await _fitCloudBridgeChannel
-          .invokeMapMethod<String, dynamic>('fetchNativeMetricsFallback', {
-            'startTimeMillis': startTime.millisecondsSinceEpoch,
-            'endTimeMillis': endTime.millisecondsSinceEpoch,
-            'realtimeOnly': realtimeOnly,
-          });
-
-      if (response == null) {
-        return const [];
-      }
-
-      final connected = response['connected'] == true;
-      final connectionState = (response['connectionState'] ?? 'UNKNOWN')
-          .toString();
-
-      debugPrint(
-        '[HealthRepo] Native FitCloud bridge status: connected=$connected, state=$connectionState',
-      );
-
-      final rawErrors = response['errors'];
-      if (rawErrors is List) {
-        for (final error in rawErrors) {
-          debugPrint('[HealthRepo] Native FitCloud note: $error');
-        }
-      }
-
-      final rawMetrics = response['metrics'];
-      if (rawMetrics is! List) {
-        return const [];
-      }
-
-      debugPrint(
-        '[HealthRepo] Native FitCloud metrics payload count: ${rawMetrics.length}',
-      );
-
-      if (connected && rawMetrics.isEmpty) {
-        debugPrint(
-          '[HealthRepo] Native FitCloud connected, tetapi metrics fallback kosong.',
-        );
-      }
-
-      final normalizedRows = <Map<String, Object?>>[];
-
-      for (final rawMetric in rawMetrics) {
-        if (rawMetric is! Map) {
-          continue;
-        }
-
-        final typeKey = rawMetric['type']?.toString();
-        if (typeKey == null) {
-          continue;
-        }
-
-        final metricType = _metricTypeFromKey(typeKey);
-        if (metricType == null ||
-            !_nativeFallbackMetrics.contains(metricType)) {
-          continue;
-        }
-
-        final hasHealthConnectRows =
-            (usableHealthConnectRowsByMetric[metricType] ?? 0) > 0;
-
-        final shouldPreferNativeSparseData = _nativePrioritySparseMetrics
-            .contains(metricType);
-
-        if (hasHealthConnectRows && !shouldPreferNativeSparseData) {
-          continue;
-        }
-
-        final timestamp = (rawMetric['timestamp'] as num?)?.toInt();
-        final value = (rawMetric['value'] as num?)?.toDouble();
-
-        if (timestamp == null ||
-            value == null ||
-            !value.isFinite ||
-            value <= 0) {
-          continue;
-        }
-
-        if (timestamp < startTime.millisecondsSinceEpoch ||
-            timestamp > endTime.millisecondsSinceEpoch) {
-          continue;
-        }
-
-        final source = (rawMetric['source'] ?? 'fitcloud_sdk_native')
-            .toString();
-
-        normalizedRows.add({
-          'value': value,
-          'timestamp': timestamp,
-          'type': _metricTypeKey(metricType),
-          'source': source,
-        });
-
-        rowsFallbackByMetric[metricType] =
-            (rowsFallbackByMetric[metricType] ?? 0) + 1;
-      }
-
-      return normalizedRows;
-    } on MissingPluginException {
-      debugPrint(
-        '[HealthRepo] Native FitCloud bridge belum tersedia di platform ini.',
-      );
-      return const [];
-    } catch (error) {
-      debugPrint('[HealthRepo] Gagal baca native FitCloud fallback: $error');
-      return const [];
-    }
-  }
-
-  Future<bool> _ensureNativeFitCloudBlePermissions() async {
-    try {
-      final granted = await _fitCloudBridgeChannel.invokeMethod<bool>(
-        'ensureBlePermissions',
-      );
-
-      if (granted == true) {
-        return true;
-      }
-
-      debugPrint(
-        '[HealthRepo] Native FitCloud dilewati karena permission BLE belum diizinkan.',
-      );
-      return false;
-    } on MissingPluginException {
-      debugPrint(
-        '[HealthRepo] Native FitCloud bridge belum tersedia di platform ini.',
-      );
-      return false;
-    } catch (error) {
-      debugPrint('[HealthRepo] Gagal request permission BLE native: $error');
-      return false;
-    }
-  }
+  // SDK FitCloud — dinonaktifkan, gunakan Health Connect
+  // bool _needsNativeFitCloudFallback({
+  //   required Map<HealthMetricType, bool> permissionByMetric,
+  //   required Map<HealthMetricType, int> usableHealthConnectRowsByMetric,
+  // }) { ... }
+  //
+  // Future<List<Map<String, Object?>>> _fetchNativeFitCloudFallback({
+  //   required DateTime startTime,
+  //   required DateTime endTime,
+  //   required bool realtimeOnly,
+  //   required Map<HealthMetricType, bool> permissionByMetric,
+  //   required Map<HealthMetricType, int> usableHealthConnectRowsByMetric,
+  //   required Map<HealthMetricType, int> rowsFallbackByMetric,
+  // }) async { ... }
+  //
+  // Future<bool> _ensureNativeFitCloudBlePermissions() async { ... }
 
   HealthMetricType? _metricTypeFromKey(String key) {
     return switch (key) {
@@ -775,7 +778,7 @@ class HealthRepositoryImpl implements IHealthRepository {
     required Map<HealthMetricType, int> rows24hByMetric,
     required Map<HealthMetricType, int> rowsFallbackByMetric,
   }) {
-    return HealthMetricType.values
+    final diagnostics = HealthMetricType.values
         .map(
           (type) => HealthSensorDiagnosticEntity(
             type: type,
@@ -785,6 +788,17 @@ class HealthRepositoryImpl implements IHealthRepository {
           ),
         )
         .toList(growable: false);
+
+    debugPrint('[HealthRepo] ═══ Diagnostics Summary ═══');
+    for (final d in diagnostics) {
+      final status = d.permissionGranted ? '✓' : '✗';
+      final total = d.rows24h + d.rowsFallback;
+      debugPrint(
+        '[HealthRepo] $status ${d.type.name}: ${d.permissionGranted ? 'granted' : 'denied'}, 24h=${d.rows24h}, fallback=${d.rowsFallback}, total=$total',
+      );
+    }
+
+    return diagnostics;
   }
 
   Map<HealthMetricType, int> _countUsableRowsByMetric(

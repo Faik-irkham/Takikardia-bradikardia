@@ -10,7 +10,7 @@ sealed class HealthSyncEvent extends Equatable {
 final class HealthSyncRequested extends HealthSyncEvent {
   const HealthSyncRequested({
     this.endTime,
-    this.lookback = const Duration(hours: 24),
+    this.lookback = const Duration(days: 7), // Default 7 hari
     this.backgroundRefresh = false,
   });
 

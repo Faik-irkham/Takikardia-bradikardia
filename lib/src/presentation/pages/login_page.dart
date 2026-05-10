@@ -21,15 +21,9 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      await _authService.signInWithGoogle();
+      await _authService.signInAnonymously();
       // AuthWrapper akan otomatis redirect ke HealthSyncPage
       // setelah authStateChanges emit event signed-in.
-    } on GoogleSignInCancelledException {
-      // User membatalkan — tidak perlu tampilkan error.
-    } on GoogleSignInException catch (e) {
-      if (mounted) {
-        setState(() => _errorMessage = e.message);
-      }
     } catch (e) {
       if (mounted) {
         setState(() => _errorMessage = 'Terjadi error: $e');
@@ -80,8 +74,6 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
               const SizedBox(height: 48),
-
-              // ── Tombol Google Sign-In ────────────────────────────────────
               FilledButton.icon(
                 onPressed: _isLoading ? null : _handleGoogleSignIn,
                 icon: _isLoading
@@ -93,9 +85,9 @@ class _LoginPageState extends State<LoginPage> {
                           color: colorScheme.onPrimary,
                         ),
                       )
-                    : const _GoogleLogo(),
+                    : const Icon(Icons.login),
                 label: Text(
-                  _isLoading ? 'Memproses...' : 'Masuk dengan Google',
+                  _isLoading ? 'Memproses...' : 'Masuk Sebagai Guest',
                 ),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
@@ -125,23 +117,6 @@ class _LoginPageState extends State<LoginPage> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Logo Google sederhana menggunakan teks berwarna.
-class _GoogleLogo extends StatelessWidget {
-  const _GoogleLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Text(
-      'G',
-      style: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-        color: Colors.white,
       ),
     );
   }

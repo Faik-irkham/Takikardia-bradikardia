@@ -1,11 +1,38 @@
 import '../entities/arrhythmia_warning_entity.dart';
 import '../entities/health_metric_entity.dart';
 
+/// Menilai peringatan jantung berdasarkan metrik terbaru.
+///
+/// Menghasilkan peringatan dengan satu atau lebih kategori klinis:
+///   - Takikardia (HR istirahat > 100 bpm)
+///   - Bradikardia (HR istirahat < 60 bpm)
+///   - Aritmia (irama tidak teratur / variabilitas tinggi)
+///
+/// SpO2 rendah dan suhu tubuh tinggi juga ikut menaikkan level peringatan
+/// sebagai konteks tambahan, namun tidak menambah kategori klinis jantung.
 class ArrhythmiaWarningAssessor {
   const ArrhythmiaWarningAssessor();
 
   static const Duration _recentWindow = Duration(minutes: 10);
   static const Duration _trendWindow = Duration(minutes: 5);
+
+  // ─── Ambang batas HR (bpm) ────────────────────────────────────────────────
+  // Mengikuti kriteria klinis umum:
+  // - Takikardia istirahat: > 100 bpm (berat > 130, ekstrem >= 150)
+  // - Bradikardia istirahat: < 60 bpm (berat < 50, ekstrem <= 40)
+  static const double _tachycardiaMild = 100; // > 100 bpm
+  static const double _tachycardiaModerate = 120;
+  static const double _tachycardiaSevere = 130;
+  static const double _tachycardiaExtreme = 150;
+
+  static const double _bradycardiaMild = 60; // < 60 bpm
+  static const double _bradycardiaModerate = 55;
+  static const double _bradycardiaSevere = 50;
+  static const double _bradycardiaExtreme = 40;
+
+  // Aritmia: fluktuasi HR antar pembacaan berdekatan atau rentang 5 menit.
+  static const double _rhythmJumpBpm = 25; // perubahan mendadak
+  static const double _rhythmRangeBpm = 30; // spread min–max 5 menit
 
   ArrhythmiaWarningEntity assess(List<HealthMetricEntity> metrics) {
     if (metrics.isEmpty) {
@@ -45,8 +72,10 @@ class ArrhythmiaWarningAssessor {
     }
 
     final reasons = <String>[];
+    final categories = <ArrhythmiaWarningCategory>{};
     var level = ArrhythmiaWarningLevel.none;
 
+    // ─── Heart rate: takikardia / bradikardia / aritmia ─────────────────────
     if (heartRates.isNotEmpty) {
       final latestHeartRate = heartRates.last.value;
       final previousHeartRate = heartRates.length > 1
@@ -70,41 +99,90 @@ class ArrhythmiaWarningAssessor {
           : recentHeartRateValues.reduce((a, b) => a > b ? a : b);
       final heartRateDelta = (latestHeartRate - previousHeartRate).abs();
 
-      if (latestHeartRate >= 145 || latestHeartRate <= 40) {
+      // Takikardia
+      if (latestHeartRate >= _tachycardiaExtreme) {
+        categories.add(ArrhythmiaWarningCategory.tachycardia);
         level = _max(level, ArrhythmiaWarningLevel.critical);
         reasons.add(
-          'Detak jantung sangat ekstrem: ${latestHeartRate.toStringAsFixed(0)} bpm.',
+          'Takikardia ekstrem: ${latestHeartRate.toStringAsFixed(0)} bpm (batas normal istirahat 60–100 bpm).',
         );
-      } else if (latestHeartRate >= 130 || latestHeartRate <= 45) {
+      } else if (latestHeartRate >= _tachycardiaSevere) {
+        categories.add(ArrhythmiaWarningCategory.tachycardia);
         level = _max(level, ArrhythmiaWarningLevel.high);
         reasons.add(
-          'Detak jantung berada di zona berisiko: ${latestHeartRate.toStringAsFixed(0)} bpm.',
+          'Takikardia berat: ${latestHeartRate.toStringAsFixed(0)} bpm.',
         );
-      } else if (latestHeartRate >= 110 || latestHeartRate <= 50) {
+      } else if (latestHeartRate >= _tachycardiaModerate) {
+        categories.add(ArrhythmiaWarningCategory.tachycardia);
         level = _max(level, ArrhythmiaWarningLevel.elevated);
         reasons.add(
-          'Detak jantung di luar rentang normal istirahat: ${latestHeartRate.toStringAsFixed(0)} bpm.',
+          'Takikardia sedang: ${latestHeartRate.toStringAsFixed(0)} bpm.',
         );
-      }
-
-      if (heartRateDelta >= 30) {
-        level = _max(level, ArrhythmiaWarningLevel.elevated);
+      } else if (latestHeartRate > _tachycardiaMild) {
+        categories.add(ArrhythmiaWarningCategory.tachycardia);
+        level = _max(level, ArrhythmiaWarningLevel.low);
         reasons.add(
-          'Perubahan denyut cepat dalam pembacaan terbaru (${heartRateDelta.toStringAsFixed(0)} bpm).',
+          'Takikardia ringan: ${latestHeartRate.toStringAsFixed(0)} bpm.',
         );
       }
 
-      if (recentMaxHeartRate - recentMinHeartRate >= 35) {
-        level = _max(level, ArrhythmiaWarningLevel.elevated);
-        reasons.add('Variasi denyut dalam 5 menit terakhir cukup besar.');
-      }
-
-      if (averageHeartRate >= 125) {
+      // Bradikardia
+      if (latestHeartRate <= _bradycardiaExtreme) {
+        categories.add(ArrhythmiaWarningCategory.bradycardia);
+        level = _max(level, ArrhythmiaWarningLevel.critical);
+        reasons.add(
+          'Bradikardia ekstrem: ${latestHeartRate.toStringAsFixed(0)} bpm.',
+        );
+      } else if (latestHeartRate <= _bradycardiaSevere) {
+        categories.add(ArrhythmiaWarningCategory.bradycardia);
         level = _max(level, ArrhythmiaWarningLevel.high);
-        reasons.add('Rata-rata denyut 5 menit terakhir tetap tinggi.');
+        reasons.add(
+          'Bradikardia berat: ${latestHeartRate.toStringAsFixed(0)} bpm.',
+        );
+      } else if (latestHeartRate <= _bradycardiaModerate) {
+        categories.add(ArrhythmiaWarningCategory.bradycardia);
+        level = _max(level, ArrhythmiaWarningLevel.elevated);
+        reasons.add(
+          'Bradikardia sedang: ${latestHeartRate.toStringAsFixed(0)} bpm.',
+        );
+      } else if (latestHeartRate < _bradycardiaMild) {
+        categories.add(ArrhythmiaWarningCategory.bradycardia);
+        level = _max(level, ArrhythmiaWarningLevel.low);
+        reasons.add(
+          'Bradikardia ringan: ${latestHeartRate.toStringAsFixed(0)} bpm.',
+        );
+      }
+
+      // Aritmia: irama tak teratur / variabilitas tinggi.
+      if (heartRateDelta >= _rhythmJumpBpm) {
+        categories.add(ArrhythmiaWarningCategory.arrhythmia);
+        level = _max(level, ArrhythmiaWarningLevel.elevated);
+        reasons.add(
+          'Perubahan denyut mendadak ${heartRateDelta.toStringAsFixed(0)} bpm antar pembacaan.',
+        );
+      }
+
+      if (recentMaxHeartRate - recentMinHeartRate >= _rhythmRangeBpm) {
+        categories.add(ArrhythmiaWarningCategory.arrhythmia);
+        level = _max(level, ArrhythmiaWarningLevel.elevated);
+        reasons.add(
+          'Variabilitas denyut 5 menit terakhir tinggi '
+          '(${(recentMaxHeartRate - recentMinHeartRate).toStringAsFixed(0)} bpm).',
+        );
+      }
+
+      // Rata-rata tetap tinggi → memperkuat level takikardia.
+      if (averageHeartRate >= _tachycardiaSevere) {
+        categories.add(ArrhythmiaWarningCategory.tachycardia);
+        level = _max(level, ArrhythmiaWarningLevel.high);
+        reasons.add(
+          'Rata-rata denyut 5 menit terakhir tetap tinggi '
+          '(${averageHeartRate.toStringAsFixed(0)} bpm).',
+        );
       }
     }
 
+    // ─── SpO2 & suhu: konteks pendukung, menaikkan level saja. ──────────────
     if (oxygenLevels.isNotEmpty) {
       final latestOxygen = oxygenLevels.last.value;
 
@@ -147,12 +225,13 @@ class ArrhythmiaWarningAssessor {
 
     return ArrhythmiaWarningEntity(
       level: level,
-      title: _titleFor(level),
-      message: _messageFor(level),
+      title: _titleFor(level, categories),
+      message: _messageFor(level, categories),
       reasons: reasons.isEmpty
           ? ['Belum ada pola berisiko yang terdeteksi.']
           : reasons,
       assessedAt: assessedAt,
+      categories: categories,
     );
   }
 
@@ -163,18 +242,42 @@ class ArrhythmiaWarningAssessor {
     return candidate.index > current.index ? candidate : current;
   }
 
-  String _titleFor(ArrhythmiaWarningLevel level) {
-    return switch (level) {
-      ArrhythmiaWarningLevel.none => 'Tidak ada peringatan aktif',
-      ArrhythmiaWarningLevel.low => 'Pola perlu dipantau',
-      ArrhythmiaWarningLevel.elevated => 'Waspada: pola denyut tidak biasa',
-      ArrhythmiaWarningLevel.high => 'Peringatan: pola berisiko terdeteksi',
-      ArrhythmiaWarningLevel.critical => 'Kritis: segera evaluasi medis',
+  String _titleFor(
+    ArrhythmiaWarningLevel level,
+    Set<ArrhythmiaWarningCategory> categories,
+  ) {
+    if (level == ArrhythmiaWarningLevel.none) {
+      return 'Tidak ada peringatan aktif';
+    }
+
+    final prefix = switch (level) {
+      ArrhythmiaWarningLevel.low => 'Pantau',
+      ArrhythmiaWarningLevel.elevated => 'Waspada',
+      ArrhythmiaWarningLevel.high => 'Peringatan',
+      ArrhythmiaWarningLevel.critical => 'Kritis',
+      ArrhythmiaWarningLevel.none => 'Tidak ada',
     };
+
+    if (categories.isEmpty) {
+      // Tidak ada kategori jantung, hanya SpO2/suhu.
+      return switch (level) {
+        ArrhythmiaWarningLevel.low => 'Pola perlu dipantau',
+        ArrhythmiaWarningLevel.elevated => 'Waspada: tanda vital perlu dicek',
+        ArrhythmiaWarningLevel.high => 'Peringatan: tanda vital berisiko',
+        ArrhythmiaWarningLevel.critical => 'Kritis: segera evaluasi medis',
+        ArrhythmiaWarningLevel.none => 'Tidak ada peringatan aktif',
+      };
+    }
+
+    final labels = categories.map(categoryLabel).join(' + ');
+    return '$prefix: $labels';
   }
 
-  String _messageFor(ArrhythmiaWarningLevel level) {
-    return switch (level) {
+  String _messageFor(
+    ArrhythmiaWarningLevel level,
+    Set<ArrhythmiaWarningCategory> categories,
+  ) {
+    final base = switch (level) {
       ArrhythmiaWarningLevel.none =>
         'Pemantauan berjalan normal. Lanjutkan pengukuran untuk melihat perubahan pola berikutnya.',
       ArrhythmiaWarningLevel.low =>
@@ -182,9 +285,24 @@ class ArrhythmiaWarningAssessor {
       ArrhythmiaWarningLevel.elevated =>
         'Ada pola denyut yang tidak biasa. Istirahat dan ulangi pengukuran dalam beberapa menit.',
       ArrhythmiaWarningLevel.high =>
-        'Pola denyut dan/atau SpO2 perlu diwaspadai. Jika ada gejala, segera cari bantuan medis.',
+        'Pola denyut dan/atau tanda vital perlu diwaspadai. Jika ada gejala, segera cari bantuan medis.',
       ArrhythmiaWarningLevel.critical =>
         'Indikasi sangat tidak normal. Jika ada pusing, nyeri dada, sesak, atau lemas, cari bantuan medis sekarang.',
     };
+
+    if (categories.isEmpty) return base;
+
+    final hints = <String>[];
+    if (categories.contains(ArrhythmiaWarningCategory.tachycardia)) {
+      hints.add('detak jantung terlalu cepat');
+    }
+    if (categories.contains(ArrhythmiaWarningCategory.bradycardia)) {
+      hints.add('detak jantung terlalu lambat');
+    }
+    if (categories.contains(ArrhythmiaWarningCategory.arrhythmia)) {
+      hints.add('irama tidak teratur');
+    }
+
+    return '$base Terdeteksi: ${hints.join(', ')}.';
   }
 }

@@ -9,7 +9,7 @@ class SyncHealthDataUseCase {
 
   Future<List<HealthMetricEntity>> call({
     DateTime? endTime,
-    Duration lookback = const Duration(hours: 24),
+    Duration lookback = const Duration(days: 7), // Default 7 hari
   }) {
     return _repository.fetchLast24HoursMetrics(
       endTime: endTime,

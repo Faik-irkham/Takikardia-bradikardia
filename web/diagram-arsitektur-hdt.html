@@ -10,15 +10,11 @@
 
   <style>
     :root {
-      --bg: #f4f7fb;
+      --bg: #ffffff;
       --surface: #ffffff;
-      --surface-2: #eef3fa;
-      --ink: #10233b;
-      --muted: #50657f;
-      --accent: #0f9d8a;
-      --accent-2: #0a6fb7;
-      --line: #d6e0ec;
-      --shadow: 0 12px 28px rgba(14, 36, 62, 0.12);
+      --ink: #000000;
+      --muted: #333333;
+      --line: #000000;
     }
 
     * {
@@ -29,169 +25,166 @@
     body {
       margin: 0;
       padding: 0;
-      background: radial-gradient(circle at 10% 10%, #e3f7f2 0%, transparent 32%),
-        radial-gradient(circle at 90% 12%, #dff0ff 0%, transparent 36%),
-        var(--bg);
+      background: var(--bg);
       color: var(--ink);
-      font-family: "Avenir Next", "Segoe UI", "Trebuchet MS", sans-serif;
-    }
-
-    .wrap {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 28px 18px 56px;
-    }
-
-    .hero {
-      background: linear-gradient(135deg, #0f9d8a 0%, #0a6fb7 100%);
-      color: #f7fcff;
-      border-radius: 20px;
-      padding: 28px 24px;
-      box-shadow: var(--shadow);
-    }
-
-    .hero h1 {
-      margin: 0 0 10px;
-      font-size: clamp(1.3rem, 2.5vw, 2rem);
-      line-height: 1.25;
-      letter-spacing: 0.2px;
-    }
-
-    .hero p {
-      margin: 0;
-      color: rgba(247, 252, 255, 0.9);
+      font-family: "Times New Roman", Times, serif;
       line-height: 1.6;
     }
 
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px 60px;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 40px;
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 20px;
+    }
+
+    .hero h1 {
+      margin: 0 0 15px;
+      font-size: 1.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .hero p {
+      margin: 0 auto;
+      max-width: 700px;
+      color: var(--muted);
+      font-style: italic;
+    }
+
     .meta {
-      margin-top: 14px;
+      margin-top: 15px;
       display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
+      justify-content: center;
+      gap: 15px;
+      font-size: 0.95rem;
     }
 
     .pill {
-      background: rgba(255, 255, 255, 0.17);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      border-radius: 999px;
-      padding: 7px 12px;
-      font-size: 0.84rem;
+      font-weight: bold;
     }
 
     .grid {
-      margin-top: 22px;
-      display: grid;
-      gap: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 50px;
     }
 
     .card {
       background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      box-shadow: var(--shadow);
-      overflow: hidden;
+      page-break-inside: avoid;
     }
 
     .card-head {
-      padding: 14px 16px;
-      background: linear-gradient(90deg, var(--surface-2), #f9fbff);
-      border-bottom: 1px solid var(--line);
+      margin-bottom: 15px;
     }
 
     .card-head h2 {
       margin: 0;
-      font-size: 1.03rem;
+      font-size: 1.15rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 5px;
     }
 
     .card-head p {
-      margin: 6px 0 0;
-      color: var(--muted);
-      font-size: 0.92rem;
+      margin: 8px 0 0;
+      font-size: 1rem;
+      font-style: italic;
     }
 
     .diagram {
-      padding: 14px;
+      padding: 20px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      background: #fafafa;
     }
 
     .mermaid {
-      overflow-x: auto;
+      display: flex;
+      justify-content: center;
     }
 
-    .card-clean-arch .card-head h2 {
-      font-size: 1.18rem;
-    }
-
-    .card-clean-arch .card-head p {
-      font-size: 1rem;
-    }
-
-    .diagram-clean-arch .mermaid svg {
-      max-width: 100%;
-      height: auto;
-    }
-
-    .diagram-clean-arch .mermaid svg text,
-    .diagram-clean-arch .mermaid svg .label,
-    .diagram-clean-arch .mermaid svg tspan {
-      font-size: 16px !important;
-      font-weight: 600;
-    }
-
-    .diagram-clean-arch .mermaid svg .edgeLabel,
-    .diagram-clean-arch .mermaid svg .edgeLabel p,
-    .diagram-clean-arch .mermaid svg .edgeLabel span {
+    /* Override Mermaid SVG text for academic font */
+    .mermaid svg text,
+    .mermaid svg .label,
+    .mermaid svg tspan,
+    .mermaid svg .edgeLabel {
+      font-family: "Times New Roman", Times, serif !important;
+      color: #000000 !important;
       font-size: 14px !important;
-      font-weight: 600;
+    }
+
+    .mermaid svg .edgeLabel,
+    .mermaid svg .edgeLabel p,
+    .mermaid svg .edgeLabel span {
+      font-size: 12px !important;
+      background-color: transparent !important;
     }
 
     .section-title {
-      margin: 28px 2px 10px;
-      font-size: 1.05rem;
-      color: #12324f;
+      margin: 50px 0 15px;
+      font-size: 1.15rem;
+      text-transform: uppercase;
+      font-weight: bold;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 5px;
     }
 
     .formula {
-      margin-top: 10px;
       display: grid;
-      gap: 10px;
+      gap: 15px;
     }
 
     .formula-item {
       border: 1px solid var(--line);
-      border-radius: 12px;
-      background: #fbfdff;
-      padding: 11px 12px;
+      padding: 15px 20px;
+      background: #fafafa;
     }
 
     .formula-item b {
       display: inline-block;
-      margin-bottom: 4px;
+      margin-bottom: 8px;
     }
 
     code {
-      font-family: "SFMono-Regular", Consolas, Monaco, "Courier New", monospace;
-      color: #0f4f88;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 1rem;
+      display: block;
+      color: #000;
     }
 
     .footer-note {
-      margin-top: 16px;
+      margin-top: 50px;
+      padding-top: 15px;
+      border-top: 1px dashed var(--line);
+      font-size: 0.95rem;
+      text-align: center;
       color: var(--muted);
-      font-size: 0.9rem;
     }
 
     @media print {
       body {
         background: #ffffff;
       }
-
-      .hero,
-      .card {
-        box-shadow: none;
-      }
-
       .wrap {
         max-width: 100%;
         padding: 0;
+      }
+      .card {
+        border: none;
+        margin-bottom: 40px;
+      }
+      .diagram {
+        border: 1px solid #000;
+        background: #fff;
       }
     }
   </style>
@@ -210,14 +203,14 @@
         <span class="pill">Framework: Flutter</span>
         <span class="pill">Pattern: BLoC</span>
         <span class="pill">Arsitektur: Clean Architecture</span>
-        <span class="pill">Sumber Data: Health Connect / Apple Health</span>
+        <span class="pill">Format: Abstrak Hitam-Putih (Scientific)</span>
       </div>
     </header>
 
     <section class="grid">
       <article class="card card-clean-arch">
         <div class="card-head">
-          <h2>1) Diagram Arsitektur Berlapis (Clean Architecture)</h2>
+          <h2>Gambar 1. Diagram Arsitektur Berlapis (Clean Architecture)</h2>
           <p>
             Memetakan hubungan antar layer Presentation, Domain, Data, dan
             external service OS health.
@@ -226,61 +219,54 @@
         <div class="diagram diagram-clean-arch">
           <div class="mermaid">
             flowchart TD
-            subgraph Pres["PRESENTATION LAYER"]
-            direction TB
-            UI["HealthSyncPage\n(UI)"]
-            EVT["HealthSyncEvent"]
-            BLOC["HealthSyncBloc"]
-            ST["HealthSyncState"]
-            UI -->|dispatch| EVT
-            EVT -->|handled by| BLOC
-            BLOC -->|emit| ST
-            ST -->|rebuild| UI
+            subgraph R1[" "]
+              direction LR
+              subgraph Pres["1. PRESENTATION"]
+                direction TB
+                UI["UI"] --> EVT["Event"]
+                EVT --> BLOC["BLoC"]
+                BLOC --> ST["State"]
+                ST --> UI
+              end
+              subgraph Domain["2. DOMAIN"]
+                direction TB
+                UC["UseCase"] --> REPO_IF["Repo (Interface)"]
+                REPO_IF --> ENT["Entity"]
+              end
+              Pres -->|Memanggil| Domain
             end
 
-            subgraph Domain["DOMAIN LAYER"]
-            direction TB
-            UC["SyncHealthDataUseCase"]
-            REPO_IF["IHealthRepository (interface)"]
-            ENT["HealthMetricEntity"]
-            UC -->|depends on| REPO_IF
-            REPO_IF -->|returns| ENT
+            subgraph R2[" "]
+              direction LR
+              subgraph Data["3. DATA"]
+                direction TB
+                REPO_IMPL["Repo (Impl)"] --> MODEL["Model"]
+                REPO_IMPL --> FAIL["Failure"]
+                MODEL -->|Extends| ENT
+              end
+              subgraph External["4. EXTERNAL"]
+                direction TB
+                HEALTH_PKG["pkg health"] --> GHC["Health Connect"]
+                HEALTH_PKG --> AHK["HealthKit"]
+              end
+              Data -->|Menggunakan| External
             end
+            
+            Domain -.->|Diimplementasi oleh| Data
 
-            subgraph Data["DATA LAYER"]
-            direction TB
-            REPO_IMPL["HealthRepositoryImpl"]
-            MODEL["HealthMetricModel"]
-            FAIL["HealthFailure Hierarchy"]
-            REPO_IMPL -->|maps to| MODEL
-            REPO_IMPL -->|throws| FAIL
-            MODEL -->|extends| ENT
-            end
-
-            subgraph External["EXTERNAL SERVICES"]
-            direction TB
-            HEALTH_PKG["package health"]
-            GHC["Google Health Connect"]
-            AHK["Apple HealthKit"]
-            HEALTH_PKG --> GHC
-            HEALTH_PKG --> AHK
-            end
-
-            BLOC -->|call| UC
-            REPO_IF -.implemented by.-> REPO_IMPL
-            REPO_IMPL -->|uses| HEALTH_PKG
-
-            style Pres fill:#e3f7f2,stroke:#0f9d8a,stroke-width:2px
-            style Domain fill:#dff0ff,stroke:#0a6fb7,stroke-width:2px
-            style Data fill:#fff3e0,stroke:#f57c00,stroke-width:2px
-            style External fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+            style R1 fill:none,stroke:none
+            style R2 fill:none,stroke:none
+            style Pres fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style Domain fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style Data fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style External fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
           </div>
         </div>
       </article>
 
       <article class="card">
         <div class="card-head">
-          <h2>2) Diagram Urutan Sinkronisasi 24 Jam</h2>
+          <h2>Gambar 2. Diagram Urutan Sinkronisasi 24 Jam</h2>
           <p>
             Menjelaskan alur asinkron end-to-end termasuk permission check,
             pengambilan data, normalisasi, deduplikasi, dan update state UI.
@@ -330,7 +316,7 @@
 
       <article class="card">
         <div class="card-head">
-          <h2>3) Diagram State Machine BLoC</h2>
+          <h2>Gambar 3. Diagram State Machine BLoC</h2>
           <p>
             Menampilkan transisi state inti untuk analisis reliability dan
             behavior sistem pada eksperimen.
@@ -357,7 +343,7 @@
 
       <article class="card">
         <div class="card-head">
-          <h2>4) Diagram Pipeline Normalisasi Time-Series</h2>
+          <h2>Gambar 4. Diagram Pipeline Normalisasi Time-Series</h2>
           <p>
             Menegaskan proses transformasi data mentah ke entity terstandar
             dan peran isolate untuk menjaga responsivitas UI.
@@ -366,21 +352,29 @@
         <div class="diagram">
           <div class="mermaid">
             flowchart TD
-            A["Raw HealthDataPoint[]"] --> B["Filter type: HEART_RATE, STEPS"]
-            B --> C["Extract primitive map: value, timestamp, type, source"]
-            C --> D["Drop invalid rows (null type/value)"]
-            D --> E["Isolate.run()"]
-            E --> F["Dedup key: type|timestamp|source|value"]
-            F --> G["Sort ascending by timestamp"]
-            G --> H["Map -> HealthMetricModel/Entity"]
-            H --> I["BLoC success state"]
+            subgraph R1["Fase Ekstraksi (Main Thread)"]
+              direction LR
+              A["Raw Data[]"] --> B["Filter Type"]
+              B --> C["Extract Map"]
+              C --> D["Drop Null"]
+            end
+            subgraph R2["Fase Isolasi (Background Thread)"]
+              direction LR
+              E["Dedup Key"] --> F["Sort Asc"]
+              F --> G["Map Entity"]
+              G --> H["State Sukses"]
+            end
+            D -->|Isolate.run| E
+            
+            style R1 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style R2 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
           </div>
         </div>
       </article>
 
       <article class="card">
         <div class="card-head">
-          <h2>5) Performance Observation Points</h2>
+          <h2>Gambar 5. Performance Observation Points</h2>
           <p>
             Titik observasi untuk pengukuran latensi, CPU, RAM, dan potensi
             jank yang relevan untuk paper kuantitatif SINTA.
@@ -389,34 +383,40 @@
         <div class="diagram">
           <div class="mermaid">
             flowchart TD
-            A["User Trigger Sync 24h"] --> B["BLoC Loading State"]
-            B --> C["Repository Configure + Permission Check"]
-            C --> D["Fetch Raw HealthDataPoint"]
-            D --> E["Map to Primitive Rows"]
-            E --> F["Isolate.run Normalization + Dedup"]
-            F --> G["Map to Entity"]
-            G --> H["BLoC Success State"]
-            H --> I["UI Render"]
-
-            P1[("T1: start sync")] -.capture.-> A
-            P2[("T2: permission done")] -.capture.-> C
-            P3[("T3: fetch done")] -.capture.-> D
-            P4[("T4: isolate done")] -.capture.-> F
-            P5[("T5: render done")] -.capture.-> I
-
-            M1[["CPU sampling"]] -.during.-> D
-            M1 -.during.-> F
-            M2[["RAM sampling"]] -.during.-> D
-            M2 -.during.-> F
-            M3[["Frame timing / jank"]] -.during.-> B
-            M3 -.during.-> I
+            subgraph R1["Siklus Permintaan"]
+              direction LR
+              A["Trigger Sync"] --> B["Loading State"]
+              B --> C["Check Perms"]
+              C --> D["Fetch Raw Data"]
+            end
+            subgraph R2["Siklus Pemrosesan"]
+              direction LR
+              E["Map Primitive"] --> F["Isolate Dedup"]
+              F --> G["Map Entity"]
+              G --> H["Render UI"]
+            end
+            D --> E
+            
+            P1[("T1")] -.-> A
+            P2[("T2")] -.-> C
+            P3[("T3")] -.-> D
+            P4[("T4")] -.-> F
+            P5[("T5")] -.-> H
+            
+            M1[["CPU/RAM"]] -.-> D
+            M1 -.-> F
+            M3[["Frame Jank"]] -.-> B
+            M3 -.-> H
+            
+            style R1 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style R2 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
           </div>
         </div>
       </article>
 
       <article class="card">
         <div class="card-head">
-          <h2>6) Threats to Validity Mapping</h2>
+          <h2>Gambar 6. Threats to Validity Mapping</h2>
           <p>
             Kerangka validitas untuk memperkuat rigor metodologi eksperimen.
           </p>
@@ -424,33 +424,27 @@
         <div class="diagram">
           <div class="mermaid">
             flowchart TD
-            V1["Internal Validity"]
-            V2["Construct Validity"]
-            V3["External Validity"]
-            V4["Conclusion Validity"]
-
-            V1 --> I1["Background services on device"]
-            V1 --> I2["Battery optimization policy"]
-            V2 --> I3["Metric proxy mismatch across wearable vendors"]
-            V2 --> I4["Different sampling granularity"]
-            V3 --> I5["Single phone model bias"]
-            V3 --> I6["Single OS version bias"]
-            V4 --> I7["Low repetition count"]
-            V4 --> I8["Outlier not handled"]
-
-            M1["Mitigation: fixed test window + airplane mode optional"]
-            M2["Mitigation: repeated trials and median reporting"]
-            M3["Mitigation: device matrix and OS matrix"]
-            M4["Mitigation: outlier rule and confidence interval"]
-
+            subgraph R1["Identifikasi Ancaman"]
+              direction LR
+              V1["Internal"] --> I1["Background App"]
+              V2["Construct"] --> I3["Beda Algoritma"]
+              V3["External"] --> I5["Beda Versi OS"]
+              V4["Conclusion"] --> I7["Repetisi Rendah"]
+            end
+            subgraph R2["Strategi Mitigasi"]
+              direction LR
+              M1["Airplane Mode"] 
+              M2["Statistik Median"]
+              M3["Uji Multi-Device"]
+              M4["Filtrasi Outlier"]
+            end
             I1 --> M1
-            I2 --> M1
             I3 --> M2
-            I4 --> M2
             I5 --> M3
-            I6 --> M3
             I7 --> M4
-            I8 --> M4
+            
+            style R1 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style R2 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
           </div>
         </div>
       </article>
@@ -489,9 +483,7 @@
     </section>
 
     <p class="footer-note">
-      Catatan: Diagram ini merepresentasikan implementasi aktual di kode saat
-      ini dan dapat langsung digunakan untuk bahan presentasi, lampiran
-      metodologi, atau screenshot publikasi.
+      Disusun untuk keperluan dokumentasi akademik dan karya tulis ilmiah. Representasi visual menggunakan standar diagram warna netral (grayscale).
     </p>
   </main>
 
@@ -503,13 +495,16 @@
       securityLevel: 'loose',
       theme: 'base',
       themeVariables: {
-        primaryColor: '#d7f3ee',
-        primaryTextColor: '#0f2d47',
-        primaryBorderColor: '#88c9bd',
-        lineColor: '#5d7390',
-        secondaryColor: '#e4eef9',
-        tertiaryColor: '#f2f8ff',
-        fontFamily: 'Avenir Next, Segoe UI, Trebuchet MS, sans-serif'
+        primaryColor: '#ffffff',
+        primaryTextColor: '#000000',
+        primaryBorderColor: '#000000',
+        lineColor: '#000000',
+        secondaryColor: '#f9f9f9',
+        tertiaryColor: '#ffffff',
+        fontFamily: '"Times New Roman", Times, serif',
+        edgeLabelBackground: '#ffffff',
+        clusterBkg: '#ffffff',
+        clusterBorder: '#000000'
       }
     });
   </script>
