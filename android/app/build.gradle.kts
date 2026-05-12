@@ -20,6 +20,7 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -62,6 +63,9 @@ android {
 }
 
 dependencies {
+    // Core library desugaring untuk flutter_local_notifications 21.x.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+
     // ─── Google Health Connect ─────────────────────────────────────────────
     implementation("androidx.health.connect:connect-client:1.1.0-rc01")
     // ──────────────────────────────────────────────────────────────────────

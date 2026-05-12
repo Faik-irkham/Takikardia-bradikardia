@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -122,14 +124,184 @@ class _HelpItem extends StatelessWidget {
   }
 }
 
-class _LatencyBody extends StatelessWidget {
+/// Card untuk menjalankan percobaan manual terkontrol.
+///
+/// Flow pengujian:
+///   1. User tekan "Mulai Percobaan".
+///   2. User lakukan aktivitas kecil (jalan 20–30 detik, bangun dari duduk,
+///      atau naik tangga) agar smartwatch mencatat heart rate/step baru.
+///   3. Aplikasi menunggu data baru dari Health Connect.
+///   4. Sampel otomatis masuk ke Tabel 2 ilmiah.
+class _ManualTrialCard extends StatefulWidget {
+  const _ManualTrialCard({required this.tracker, required this.onChanged});
+
+  final WarningLatencyTracker tracker;
+  final VoidCallback onChanged;
+
+  @override
+  State<_ManualTrialCard> createState() => _ManualTrialCardState();
+}
+
+class _ManualTrialCardState extends State<_ManualTrialCard> {
+  StreamSubscription<WarningLatencySampleEntity>? _sub;
+  Timer? _tickTimer;
+  DateTime? _armedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = widget.tracker.sampleStream.listen(_onNewSample);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _tickTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onNewSample(WarningLatencySampleEntity sample) {
+    if (sample.triggerMode == SampleTriggerMode.manualTrial) {
+      _tickTimer?.cancel();
+      _armedAt = null;
+      if (mounted) {
+        setState(() {});
+        widget.onChanged();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.green.shade700,
+            content: Text(
+              'Percobaan tercatat · ∆t = ${sample.endToEndLatency.inSeconds} detik',
+            ),
+          ),
+        );
+      }
+    } else if (mounted) {
+      // Sampel otomatis lain (data baru / warning change) — refresh UI saja.
+      widget.onChanged();
+    }
+  }
+
+  void _startTrial() {
+    widget.tracker.armManualTrial();
+    _armedAt = DateTime.now();
+    _tickTimer?.cancel();
+    _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+    setState(() {});
+  }
+
+  void _cancelTrial() {
+    widget.tracker.cancelManualTrial();
+    _tickTimer?.cancel();
+    _armedAt = null;
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final armed = widget.tracker.isManualTrialArmed;
+    final waitedSeconds = _armedAt == null
+        ? 0
+        : DateTime.now().difference(_armedAt!).inSeconds;
+
+    return Card(
+      color: armed ? Colors.orange.shade50 : null,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  armed ? Icons.hourglass_top : Icons.science_outlined,
+                  color: armed ? Colors.orange.shade800 : Colors.blue.shade700,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  armed
+                      ? 'Menunggu Data Baru…'
+                      : 'Percobaan Terkontrol',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color:
+                        armed ? Colors.orange.shade900 : Colors.blue.shade800,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (armed) ...[
+              Text(
+                'Lakukan aktivitas kecil sekarang agar smartwatch mencatat '
+                'data baru: jalan 20–30 detik, bangun dari duduk, atau naik '
+                'tangga singkat. Sampel akan masuk otomatis.',
+                style: TextStyle(color: Colors.grey.shade800),
+              ),
+              const SizedBox(height: 10),
+              LinearProgressIndicator(
+                backgroundColor: Colors.orange.shade100,
+                color: Colors.orange.shade700,
+                minHeight: 6,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Sudah menunggu ${waitedSeconds}s',
+                style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _cancelTrial,
+                icon: const Icon(Icons.close),
+                label: const Text('Batalkan'),
+              ),
+            ] else ...[
+              Text(
+                'Karena Anda dalam kondisi normal, pengujian tidak menunggu '
+                'warning. Tekan tombol di bawah, lakukan aktivitas kecil, '
+                'lalu sistem mencatat selisih waktu data smartwatch → UI '
+                'aplikasi.',
+                style: TextStyle(color: Colors.grey.shade800),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.blue.shade700,
+                ),
+                onPressed: _startTrial,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Mulai Percobaan'),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Total percobaan tercatat: '
+                '${widget.tracker.manualTrialSamples.length}',
+                style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LatencyBody extends StatefulWidget {
   const _LatencyBody({required this.tracker});
 
   final WarningLatencyTracker tracker;
 
   @override
+  State<_LatencyBody> createState() => _LatencyBodyState();
+}
+
+class _LatencyBodyState extends State<_LatencyBody> {
+  @override
   Widget build(BuildContext context) {
-    final samples = tracker.samples.reversed.toList(growable: false);
+    final samples = widget.tracker.samples.reversed.toList(growable: false);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -138,13 +310,22 @@ class _LatencyBody extends StatelessWidget {
         children: [
           _IntroCard(hasData: samples.isNotEmpty),
           const SizedBox(height: 16),
-          _SummaryCard(tracker: tracker),
+          _ManualTrialCard(
+            tracker: widget.tracker,
+            onChanged: () => setState(() {}),
+          ),
           const SizedBox(height: 16),
-          _CategoryStatsCard(tracker: tracker),
+          _ScientificTableCard(
+            samples: widget.tracker.manualTrialSamples,
+          ),
           const SizedBox(height: 16),
-          _LastSampleCard(sample: tracker.lastSample),
+          _SummaryCard(tracker: widget.tracker),
           const SizedBox(height: 16),
-          _ActionsRow(tracker: tracker),
+          _CategoryStatsCard(tracker: widget.tracker),
+          const SizedBox(height: 16),
+          _LastSampleCard(sample: widget.tracker.lastSample),
+          const SizedBox(height: 16),
+          _ActionsRow(tracker: widget.tracker),
           const SizedBox(height: 16),
           _SamplesList(samples: samples),
         ],
@@ -183,14 +364,16 @@ class _IntroCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Mengukur waktu antara sinkronisasi aplikasi OEM ke Health '
-              'Connect hingga peringatan muncul di aplikasi.',
+              'Mengukur waktu dari data tercatat di smartwatch/OEM (hadir '
+              'di Health Connect) sampai aplikasi menampilkannya di UI. '
+              'Tetap bekerja walau tidak ada peringatan aktif — sampel '
+              'tercatat setiap kali ada data baru.',
             ),
             if (!hasData) ...[
               const SizedBox(height: 12),
               const Text(
-                'Belum ada sampel. Sampel akan terekam otomatis saat '
-                'aplikasi mendeteksi peringatan aritmia.',
+                'Belum ada sampel. Tekan "Mulai Percobaan" atau tunggu '
+                'sinkronisasi berikutnya dari smartwatch.',
                 style: TextStyle(fontStyle: FontStyle.italic),
               ),
             ],
@@ -471,6 +654,137 @@ IconData _categoryIcon(ArrhythmiaWarningCategory category) {
     ArrhythmiaWarningCategory.bradycardia => Icons.trending_down,
     ArrhythmiaWarningCategory.arrhythmia => Icons.shuffle,
   };
+}
+
+/// Tabel format ilmiah: Percobaan ke-, Waktu di Smartwatch/OEM, Waktu
+/// Notifikasi UI Muncul, Total Latensi Jeda (∆t dalam detik).
+///
+/// Hanya menampilkan sampel dari percobaan manual yang terkontrol
+/// (tombol "Mulai Percobaan"). Siap langsung disalin ke Word/Docs.
+class _ScientificTableCard extends StatelessWidget {
+  const _ScientificTableCard({required this.samples});
+
+  final List<WarningLatencySampleEntity> samples;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Tabel 2. Sampel Pengujian Latensi Sinkronisasi',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Salin tabel (TSV)',
+                  icon: const Icon(Icons.copy, size: 20),
+                  onPressed:
+                      samples.isEmpty ? null : () => _copyTsv(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Hanya mencantumkan percobaan terkontrol. Format siap disalin '
+              'ke Word / Google Docs. ∆t = selisih antara waktu notifikasi '
+              'UI muncul dengan waktu data di smartwatch/OEM.',
+              style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            if (samples.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  'Belum ada percobaan. Gunakan tombol "Mulai Percobaan" di '
+                  'atas untuk menambah baris.',
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              )
+            else
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  columnSpacing: 18,
+                  headingRowHeight: 40,
+                  dataRowMinHeight: 36,
+                  dataRowMaxHeight: 42,
+                  headingTextStyle: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                  columns: const [
+                    DataColumn(label: Text('Percobaan Ke-')),
+                    DataColumn(label: Text('Waktu di Smartwatch/OEM')),
+                    DataColumn(label: Text('Waktu Notifikasi UI Muncul')),
+                    DataColumn(
+                      label: Text('Total Latensi Jeda (∆t)'),
+                      numeric: true,
+                    ),
+                  ],
+                  rows: [
+                    for (var i = 0; i < samples.length; i++)
+                      _buildRow(i + 1, samples[i]),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  DataRow _buildRow(int trial, WarningLatencySampleEntity s) {
+    final oem = _oemFormat.format(s.triggerMetricTimestamp);
+    final ui = _uiFormat.format(s.warningDisplayedAt);
+    final deltaSeconds = s.endToEndLatency.inMilliseconds / 1000.0;
+    return DataRow(
+      cells: [
+        DataCell(Text('$trial')),
+        DataCell(Text(oem)),
+        DataCell(Text(ui)),
+        DataCell(Text('${deltaSeconds.toStringAsFixed(0)} detik')),
+      ],
+    );
+  }
+
+  Future<void> _copyTsv(BuildContext context) async {
+    final buffer = StringBuffer()
+      ..writeln(
+        'Percobaan Ke-\tWaktu di Smartwatch/OEM\t'
+        'Waktu Notifikasi UI Muncul\tTotal Latensi Jeda (∆t)',
+      );
+    for (var i = 0; i < samples.length; i++) {
+      final s = samples[i];
+      final delta = s.endToEndLatency.inMilliseconds / 1000.0;
+      buffer.writeln(
+        '${i + 1}\t'
+        '${_oemFormat.format(s.triggerMetricTimestamp)}\t'
+        '${_uiFormat.format(s.warningDisplayedAt)}\t'
+        '${delta.toStringAsFixed(0)} detik',
+      );
+    }
+    await Clipboard.setData(ClipboardData(text: buffer.toString()));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Tabel disalin. Tempel ke Word/Docs lalu Insert Table.'),
+      ),
+    );
+  }
+
+  // Format waktu sesuai contoh: smartwatch HH:mm:ss, UI HH:mm.
+  static final DateFormat _oemFormat = DateFormat('HH:mm:ss');
+  static final DateFormat _uiFormat = DateFormat('HH:mm');
 }
 
 class _LastSampleCard extends StatelessWidget {

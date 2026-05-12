@@ -36,8 +36,9 @@ void backgroundSyncCallbackDispatcher() {
         anonKey: SupabaseConfig.anonKey,
       );
 
-      // Inisialisasi notifikasi lokal.
-      await NotificationService.instance.initialize();
+      // Inisialisasi notifikasi lokal. Jangan minta permission dari
+      // background isolate — Activity Context tidak tersedia di sini.
+      await NotificationService.instance.initialize(requestPermission: false);
 
       // Siapkan dependency: pakai implementasi yang sudah ada.
       final repo = HealthRepositoryImpl();

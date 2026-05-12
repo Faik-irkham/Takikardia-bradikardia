@@ -25,6 +25,8 @@ class HealthRepositoryImpl implements IHealthRepository {
   bool _isConfigured = false;
   bool _historyAccessChecked = false;
   bool _hasHealthDataHistoryAccess = false;
+  bool _backgroundReadChecked = false;
+  bool _hasBackgroundReadAccess = false;
   List<HealthSensorDiagnosticEntity> _lastDiagnostics = const [];
 
   // Cache untuk permission agar tidak perlu check setiap kali
@@ -502,7 +504,10 @@ class HealthRepositoryImpl implements IHealthRepository {
           throw HealthConnectUnavailableFailure(message);
         }
 
-        await _ensureHealthDataHistoryAccess();
+        // CATATAN: historical access ditunda sampai permission sensor diminta.
+        // Health Connect menonaktifkan tombol "Izinkan" pada dialog historical
+        // access bila aplikasi belum punya permission sensor aktif, sehingga
+        // user terpaksa menolak.
       }
 
       final permissionTypes = _permissionTypesForCurrentPlatform();
@@ -587,6 +592,14 @@ class HealthRepositoryImpl implements IHealthRepository {
         '[HealthRepo] Permission cached untuk ${_permissionCacheDuration.inMinutes} menit',
       );
 
+      // Historical access baru diminta SETELAH sensor permission di-grant.
+      // Kalau dilakukan duluan, tombol "Izinkan" pada dialog historical
+      // dikunci oleh Health Connect karena belum ada permission sensor aktif.
+      if (Platform.isAndroid && grantedList.isNotEmpty) {
+        await _ensureHealthDataHistoryAccess();
+        await _ensureBackgroundReadAccess();
+      }
+
       return grantedList;
     } catch (error) {
       // Jika error dan ada cache, gunakan cache
@@ -655,6 +668,54 @@ class HealthRepositoryImpl implements IHealthRepository {
       _hasHealthDataHistoryAccess = false;
       debugPrint(
         '[HealthRepo] Gagal cek/request history authorization: $error',
+      );
+      return false;
+    }
+  }
+
+  /// Minta izin `READ_HEALTH_DATA_IN_BACKGROUND` (Android 14+).
+  ///
+  /// Tanpa izin ini, pemanggilan `readRecords` saat aplikasi di background
+  /// akan gagal dengan RemoteException "must be in foreground to read the
+  /// following data types". Idempoten — dipanggil sekali saja.
+  Future<bool> _ensureBackgroundReadAccess() async {
+    if (_backgroundReadChecked) {
+      return _hasBackgroundReadAccess;
+    }
+
+    try {
+      final available = await _health.isHealthDataInBackgroundAvailable();
+      if (!available) {
+        debugPrint(
+          '[HealthRepo] Background read API belum tersedia di device ini.',
+        );
+        _backgroundReadChecked = true;
+        _hasBackgroundReadAccess = false;
+        return false;
+      }
+
+      final authorized = await _health.isHealthDataInBackgroundAuthorized();
+      if (authorized) {
+        debugPrint('[HealthRepo] Background read access: granted');
+        _backgroundReadChecked = true;
+        _hasBackgroundReadAccess = true;
+        return true;
+      }
+
+      final requested =
+          await _health.requestHealthDataInBackgroundAuthorization();
+      _backgroundReadChecked = true;
+      _hasBackgroundReadAccess = requested;
+      debugPrint(
+        '[HealthRepo] Background read access diminta: '
+        '${requested ? 'granted' : 'denied'}',
+      );
+      return requested;
+    } catch (error) {
+      _backgroundReadChecked = true;
+      _hasBackgroundReadAccess = false;
+      debugPrint(
+        '[HealthRepo] Gagal cek/request background read authorization: $error',
       );
       return false;
     }

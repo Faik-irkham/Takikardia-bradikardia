@@ -6,21 +6,27 @@ import '../../domain/entities/arrhythmia_warning_entity.dart';
 import '../../domain/entities/health_metric_entity.dart';
 import '../../domain/entities/warning_latency_sample_entity.dart';
 
-/// Pelacak latensi peringatan end-to-end.
+/// Pelacak latensi sinkronisasi.
 ///
-/// Tujuan: mengukur berapa lama peringatan (warning) muncul di aplikasi,
-/// dihitung sejak data pemicu tercatat di Health Connect (hasil sinkronisasi
-/// aplikasi OEM seperti Samsung Health, Mi Fit, dll) sampai warning tampil
-/// di UI.
+/// Mengukur waktu dari data tercatat di smartwatch/OEM (timestamp yang
+/// tersimpan di Health Connect) sampai data tersebut tampil di UI aplikasi.
 ///
-/// Tracker melakukan deduplication agar satu warning tidak tercatat berkali-kali
-/// selama auto-refresh polling terus berjalan. Sebuah sampel baru hanya dicatat
-/// jika salah satu dari hal berikut terjadi:
-///   - Level warning berubah.
-///   - Kumpulan kategori klinis (takikardia / bradikardia / aritmia) berubah.
-///   - Metrik pemicu memiliki timestamp yang lebih baru dari sampel sebelumnya.
+/// Tracker memiliki dua mode perekaman:
+///
+///   1. **Otomatis (`newMetric`)** — setiap kali aplikasi menerima metrik baru
+///      dari Health Connect (timestamp lebih baru dari sampel sebelumnya),
+///      satu sampel langsung dicatat. Ini membuat pengujian latensi tetap
+///      bisa dilakukan walau pengguna sehat dan tidak memicu warning.
+///
+///   2. **Manual (`manualTrial`)** — pengguna menekan tombol "Mulai
+///      Percobaan", tracker menunggu data baru berikutnya dan menandai
+///      sampel itu sebagai percobaan terkontrol untuk tabel ilmiah.
+///
+/// Bila saat sampel direkam kebetulan sedang ada warning aktif dengan
+/// level/kategori yang berubah, sampel itu ditandai ekstra sebagai
+/// `warningChange` (overrides mode default) untuk audit klinis.
 class WarningLatencyTracker {
-  WarningLatencyTracker({int historyLimit = 200})
+  WarningLatencyTracker({int historyLimit = 500})
       : _historyLimit = historyLimit;
 
   final int _historyLimit;
@@ -28,71 +34,86 @@ class WarningLatencyTracker {
   final StreamController<WarningLatencySampleEntity> _controller =
       StreamController<WarningLatencySampleEntity>.broadcast();
 
-  /// Stream sampel baru (dedupe, hanya saat warning benar-benar berubah).
   Stream<WarningLatencySampleEntity> get sampleStream => _controller.stream;
 
-  /// Riwayat sampel latensi (tidak dapat dimodifikasi dari luar).
   List<WarningLatencySampleEntity> get samples => List.unmodifiable(_samples);
 
-  /// Sampel terakhir yang tercatat, atau null bila belum ada.
   WarningLatencySampleEntity? get lastSample =>
       _samples.isEmpty ? null : _samples.last;
 
-  // State untuk deduplication.
-  ArrhythmiaWarningLevel _lastRecordedLevel = ArrhythmiaWarningLevel.none;
-  Set<ArrhythmiaWarningCategory> _lastRecordedCategories =
-      const <ArrhythmiaWarningCategory>{};
+  // State dedup.
   DateTime? _lastRecordedTriggerTimestamp;
+  ArrhythmiaWarningLevel _lastSeenLevel = ArrhythmiaWarningLevel.none;
+  Set<ArrhythmiaWarningCategory> _lastSeenCategories =
+      const <ArrhythmiaWarningCategory>{};
 
-  /// Dipanggil oleh [HealthSyncBloc] setiap kali warning selesai dievaluasi.
+  // Flag percobaan manual yang menunggu metrik baru berikutnya.
+  bool _pendingManualTrial = false;
+
+  /// Tandai bahwa sampel berikutnya harus dianggap percobaan manual.
   ///
-  /// [warning] — hasil assessment arrhythmia.
-  /// [metrics] — seluruh metrik yang dipakai untuk assessment.
-  /// [fetchCompletedAt] — waktu aplikasi selesai fetch dari Health Connect.
-  /// [warningDisplayedAt] — waktu state warning di-emit ke UI.
-  void onWarningEvaluated({
-    required ArrhythmiaWarningEntity warning,
+  /// Setelah dipanggil, sampel baru pertama yang dicatat akan memakai
+  /// mode [SampleTriggerMode.manualTrial]. Flag dipadamkan otomatis
+  /// setelah sampel tersebut direkam.
+  void armManualTrial() {
+    _pendingManualTrial = true;
+    debugPrint(
+      '[WarningLatencyTracker] Menunggu data baru untuk percobaan manual…',
+    );
+  }
+
+  bool get isManualTrialArmed => _pendingManualTrial;
+
+  void cancelManualTrial() {
+    _pendingManualTrial = false;
+  }
+
+  /// Dipanggil oleh `HealthSyncBloc` setiap kali fetch dari Health Connect
+  /// selesai. Mencoba merekam sampel; noop bila tidak ada metrik baru.
+  void onFetchCompleted({
     required List<HealthMetricEntity> metrics,
     required DateTime fetchCompletedAt,
-    required DateTime warningDisplayedAt,
+    required DateTime uiEmittedAt,
+    required ArrhythmiaWarningEntity warning,
   }) {
-    // Jika tidak ada alert aktif, tidak ada warning yang diukur.
-    if (!warning.hasAlert) {
-      // Reset tracking state saat tidak ada alert, sehingga warning
-      // berikutnya dianggap sampel baru.
-      _lastRecordedLevel = ArrhythmiaWarningLevel.none;
-      _lastRecordedCategories = const <ArrhythmiaWarningCategory>{};
-      _lastRecordedTriggerTimestamp = null;
-      return;
-    }
-
     final trigger = WarningLatencySampleEntity.pickTriggerMetric(metrics);
     if (trigger == null) {
-      debugPrint(
-        '[WarningLatencyTracker] Warning aktif namun tidak ada metrik pemicu valid',
-      );
       return;
     }
 
-    // Dedup: lewati jika level sama, kategori sama, DAN timestamp pemicu
-    // tidak lebih baru dari sebelumnya.
-    final isSameLevel = warning.level == _lastRecordedLevel;
-    final isSameCategories =
-        _setEquals(warning.categories, _lastRecordedCategories);
-    final isNotNewerTrigger = _lastRecordedTriggerTimestamp != null &&
-        !trigger.timestamp.isAfter(_lastRecordedTriggerTimestamp!);
+    // Dedup: timestamp metrik harus lebih baru dari yang terakhir direkam.
+    final isNewer = _lastRecordedTriggerTimestamp == null ||
+        trigger.timestamp.isAfter(_lastRecordedTriggerTimestamp!);
 
-    if (isSameLevel && isSameCategories && isNotNewerTrigger) {
+    // Cek apakah status warning berubah.
+    final warningChanged = warning.hasAlert &&
+        (warning.level != _lastSeenLevel ||
+            !_setEquals(warning.categories, _lastSeenCategories));
+
+    // Sampel direkam jika: ada data baru, percobaan manual menunggu, atau
+    // warning baru berubah meski timestamp metrik sama.
+    if (!isNewer && !warningChanged && !_pendingManualTrial) {
       return;
+    }
+
+    SampleTriggerMode mode;
+    if (_pendingManualTrial) {
+      mode = SampleTriggerMode.manualTrial;
+      _pendingManualTrial = false;
+    } else if (warningChanged) {
+      mode = SampleTriggerMode.warningChange;
+    } else {
+      mode = SampleTriggerMode.newMetric;
     }
 
     final sample = WarningLatencySampleEntity(
-      id: warningDisplayedAt,
+      id: uiEmittedAt,
       triggerMetricTimestamp: trigger.timestamp,
       triggerMetricType: trigger.type,
       triggerMetricValue: trigger.value,
       fetchCompletedAt: fetchCompletedAt,
-      warningDisplayedAt: warningDisplayedAt,
+      warningDisplayedAt: uiEmittedAt,
+      triggerMode: mode,
       warningLevel: warning.level,
       warningCategories: Set.unmodifiable(warning.categories),
       reasonsCount: warning.reasons.length,
@@ -100,9 +121,7 @@ class WarningLatencyTracker {
 
     if (!sample.isValid) {
       debugPrint(
-        '[WarningLatencyTracker] Sampel invalid (clock skew?), diabaikan: '
-        'trigger=${sample.triggerMetricTimestamp}, '
-        'displayed=${sample.warningDisplayedAt}',
+        '[WarningLatencyTracker] Sampel invalid (clock skew?), diabaikan.',
       );
       return;
     }
@@ -112,42 +131,36 @@ class WarningLatencyTracker {
       _samples.removeAt(0);
     }
 
-    _lastRecordedLevel = warning.level;
-    _lastRecordedCategories = Set.unmodifiable(warning.categories);
     _lastRecordedTriggerTimestamp = trigger.timestamp;
+    _lastSeenLevel = warning.level;
+    _lastSeenCategories = Set.unmodifiable(warning.categories);
 
     _controller.add(sample);
 
     debugPrint(
-      '[WarningLatencyTracker] Sampel baru: '
-      'level=${sample.warningLevel.name}, '
-      'cats=${sample.categoriesLabel}, '
+      '[WarningLatencyTracker] Sampel #${_samples.length} (${sample.triggerModeLabel}): '
       'e2e=${sample.endToEndLatency.inSeconds}s, '
-      'oem→HC=${sample.oemToHealthConnectLatency.inSeconds}s, '
-      'HC→app=${sample.healthConnectToAppLatency.inMilliseconds}ms',
+      'trigger=${sample.triggerMetricType.name} '
+      '${sample.triggerMetricValue.toStringAsFixed(1)}',
     );
   }
 
   // ─── Statistik agregat ─────────────────────────────────────────────────────
 
-  /// Rata-rata latensi end-to-end (detik) untuk seluruh sampel.
   double get averageEndToEndSeconds =>
-      _averageEndToEndSecondsOf(_samples);
+      _average(_samples, (s) => s.endToEndLatency.inMilliseconds) / 1000.0;
 
-  /// Rata-rata latensi OEM → Health Connect (detik).
   double get averageOemToHealthConnectSeconds => _average(
         _samples,
         (s) => s.oemToHealthConnectLatency.inMilliseconds,
       ) /
       1000.0;
 
-  /// Rata-rata latensi Health Connect → App (milidetik).
   double get averageHealthConnectToAppMs => _average(
         _samples,
         (s) => s.healthConnectToAppLatency.inMilliseconds,
       );
 
-  /// Latensi end-to-end minimum (detik).
   double get minEndToEndSeconds {
     if (_samples.isEmpty) return 0;
     final minMs = _samples
@@ -156,7 +169,6 @@ class WarningLatencyTracker {
     return minMs / 1000.0;
   }
 
-  /// Latensi end-to-end maksimum (detik).
   double get maxEndToEndSeconds {
     if (_samples.isEmpty) return 0;
     final maxMs = _samples
@@ -165,7 +177,6 @@ class WarningLatencyTracker {
     return maxMs / 1000.0;
   }
 
-  /// Persentil end-to-end (0–100).
   double endToEndPercentileSeconds(double percentile) {
     if (_samples.isEmpty) return 0;
     final sorted = _samples
@@ -178,7 +189,6 @@ class WarningLatencyTracker {
 
   // ─── Statistik per kategori klinis ─────────────────────────────────────────
 
-  /// Sampel yang mengandung kategori tertentu.
   List<WarningLatencySampleEntity> samplesOf(
     ArrhythmiaWarningCategory category,
   ) {
@@ -187,12 +197,9 @@ class WarningLatencyTracker {
         .toList(growable: false);
   }
 
-  /// Statistik latensi end-to-end untuk satu kategori.
   CategoryLatencyStats statsOf(ArrhythmiaWarningCategory category) {
     final list = samplesOf(category);
-    if (list.isEmpty) {
-      return CategoryLatencyStats.empty(category);
-    }
+    if (list.isEmpty) return CategoryLatencyStats.empty(category);
     final durations =
         list.map((s) => s.endToEndLatency.inMilliseconds).toList()..sort();
     final sum = durations.fold<int>(0, (a, b) => a + b);
@@ -208,18 +215,24 @@ class WarningLatencyTracker {
     );
   }
 
-  /// Statistik untuk semua kategori yang terdefinisi.
   List<CategoryLatencyStats> get allCategoryStats =>
       ArrhythmiaWarningCategory.values
           .map(statsOf)
           .toList(growable: false);
 
-  // ─── Internal ──────────────────────────────────────────────────────────────
+  // ─── Filter sampel per mode ────────────────────────────────────────────────
 
-  double _averageEndToEndSecondsOf(List<WarningLatencySampleEntity> list) {
-    if (list.isEmpty) return 0;
-    return _average(list, (s) => s.endToEndLatency.inMilliseconds) / 1000.0;
-  }
+  /// Sampel hasil percobaan manual saja (untuk Tabel 2 ilmiah).
+  List<WarningLatencySampleEntity> get manualTrialSamples => _samples
+      .where((s) => s.triggerMode == SampleTriggerMode.manualTrial)
+      .toList(growable: false);
+
+  /// Sampel otomatis (data baru masuk).
+  List<WarningLatencySampleEntity> get autoSamples => _samples
+      .where((s) => s.triggerMode == SampleTriggerMode.newMetric)
+      .toList(growable: false);
+
+  // ─── Internal helpers ──────────────────────────────────────────────────────
 
   double _average(
     List<WarningLatencySampleEntity> list,
@@ -241,19 +254,19 @@ class WarningLatencyTracker {
 
   // ─── Housekeeping ──────────────────────────────────────────────────────────
 
-  /// Hapus seluruh riwayat & reset state dedup.
   void clear() {
     _samples.clear();
-    _lastRecordedLevel = ArrhythmiaWarningLevel.none;
-    _lastRecordedCategories = const <ArrhythmiaWarningCategory>{};
     _lastRecordedTriggerTimestamp = null;
-    debugPrint('[WarningLatencyTracker] History dibersihkan');
+    _lastSeenLevel = ArrhythmiaWarningLevel.none;
+    _lastSeenCategories = const <ArrhythmiaWarningCategory>{};
+    _pendingManualTrial = false;
   }
 
-  /// Ekspor data untuk disalin/dibagikan (misal ditempel ke Google Sheet).
   Map<String, dynamic> export() {
     return {
       'sample_count': _samples.length,
+      'manual_trial_count': manualTrialSamples.length,
+      'auto_sample_count': autoSamples.length,
       'average_end_to_end_seconds': averageEndToEndSeconds,
       'average_oem_to_health_connect_seconds':
           averageOemToHealthConnectSeconds,
@@ -275,19 +288,18 @@ class WarningLatencyTracker {
     };
   }
 
-  /// Ekspor dalam format CSV agar mudah disalin ke spreadsheet.
   String exportCsv() {
     final buffer = StringBuffer()
       ..writeln(
-        'id,trigger_timestamp,trigger_type,trigger_value,'
+        'id,trigger_mode,trigger_timestamp,trigger_type,trigger_value,'
         'fetch_completed_at,warning_displayed_at,warning_level,categories,'
         'reasons_count,oem_to_hc_seconds,hc_to_app_ms,end_to_end_seconds',
       );
     for (final s in _samples) {
-      final cats =
-          s.warningCategories.map((c) => c.name).join('|'); // join with '|'
+      final cats = s.warningCategories.map((c) => c.name).join('|');
       buffer.writeln(
         '${s.id.toIso8601String()},'
+        '${s.triggerMode.name},'
         '${s.triggerMetricTimestamp.toIso8601String()},'
         '${s.triggerMetricType.name},'
         '${s.triggerMetricValue},'

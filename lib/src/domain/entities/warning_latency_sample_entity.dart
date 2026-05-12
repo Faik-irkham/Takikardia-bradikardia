@@ -3,20 +3,34 @@ import 'package:equatable/equatable.dart';
 import 'arrhythmia_warning_entity.dart';
 import 'health_metric_entity.dart';
 
-/// Satu sampel pengukuran latensi peringatan.
+/// Cara sampel latensi terpicu.
+enum SampleTriggerMode {
+  /// Sampel direkam otomatis karena ada data baru dari Health Connect.
+  /// Tidak peduli warning aktif atau tidak — cocok untuk pengujian latensi
+  /// saat subjek sehat.
+  newMetric,
+
+  /// Sampel terjadi tepat setelah pengguna menekan tombol "Mulai Percobaan".
+  /// Dipakai untuk uji terkontrol (Tabel 2 ilmiah).
+  manualTrial,
+
+  /// Sampel terjadi karena warning aktif benar-benar berubah.
+  /// Dipakai untuk audit reaksi aplikasi terhadap anomali klinis.
+  warningChange,
+}
+
+/// Satu sampel pengukuran latensi sinkronisasi.
 ///
-/// Mengukur waktu dari timestamp data memicu di Health Connect
-/// (hasil sinkronisasi aplikasi OEM seperti Samsung Health, Mi Fit, dll)
-/// hingga warning muncul di UI aplikasi.
+/// Mengukur waktu dari timestamp data tercatat di smartwatch/OEM
+/// (hadir di Health Connect sebagai `timestamp`) hingga aplikasi
+/// menampilkannya di UI.
 ///
 /// Komponen latensi:
-///   1. [oemToHealthConnectLatency]: dari timestamp pembacaan sensor
-///      sampai data tersedia di Health Connect (tidak dapat diukur langsung
-///      oleh aplikasi, hanya diestimasi berdasarkan `timestamp` data).
-///   2. [healthConnectToAppLatency]: dari saat data tersedia di Health Connect
-///      (waktu app melakukan fetch dan menerima data) sampai warning muncul
-///      di UI. Ini adalah bagian yang murni kontrol aplikasi.
-///   3. [endToEndLatency]: total dari timestamp sensor → warning tampil.
+///   1. [oemToHealthConnectLatency]: delay sinkronisasi wearable → Health
+///      Connect + interval polling aplikasi.
+///   2. [healthConnectToAppLatency]: overhead pemrosesan internal (fetch →
+///      emit state UI).
+///   3. [endToEndLatency]: total dari timestamp sensor sampai UI update.
 class WarningLatencySampleEntity extends Equatable {
   const WarningLatencySampleEntity({
     required this.id,
@@ -25,77 +39,78 @@ class WarningLatencySampleEntity extends Equatable {
     required this.triggerMetricValue,
     required this.fetchCompletedAt,
     required this.warningDisplayedAt,
-    required this.warningLevel,
-    required this.warningCategories,
-    required this.reasonsCount,
+    required this.triggerMode,
+    this.warningLevel = ArrhythmiaWarningLevel.none,
+    this.warningCategories = const <ArrhythmiaWarningCategory>{},
+    this.reasonsCount = 0,
   });
 
-  /// Timestamp pencatatan (untuk urutan / identifier unik lokal).
+  /// Timestamp pencatatan (unik lokal).
   final DateTime id;
 
-  /// Timestamp data yang memicu warning (dicatat oleh aplikasi OEM/
-  /// Health Connect). Ini adalah titik awal: saat sensor mencatat anomali.
+  /// Timestamp data pemicu di Health Connect (saat sensor mencatatnya).
   final DateTime triggerMetricTimestamp;
 
-  /// Tipe metrik pemicu (heart rate / SpO2 / body temperature).
+  /// Tipe metrik pemicu.
   final HealthMetricType triggerMetricType;
 
-  /// Nilai metrik pemicu (bpm / % / °C).
+  /// Nilai metrik pemicu.
   final double triggerMetricValue;
 
-  /// Saat aplikasi selesai menerima data dari Health Connect.
+  /// Saat aplikasi selesai fetch dari Health Connect.
   final DateTime fetchCompletedAt;
 
-  /// Saat warning ditampilkan di UI (state di-emit).
+  /// Saat state UI (warning / data baru) tampil.
   final DateTime warningDisplayedAt;
 
-  /// Level peringatan yang muncul.
+  /// Penyebab sampel tercatat (lihat [SampleTriggerMode]).
+  final SampleTriggerMode triggerMode;
+
+  /// Level peringatan (jika ada). Untuk sampel `newMetric` tanpa anomali,
+  /// nilainya [ArrhythmiaWarningLevel.none].
   final ArrhythmiaWarningLevel warningLevel;
 
-  /// Kategori klinis yang muncul (takikardia / bradikardia / aritmia).
-  /// Bisa kosong jika peringatan hanya dipicu SpO2 atau suhu tubuh.
+  /// Kategori klinis yang aktif (boleh kosong bila belum ada peringatan).
   final Set<ArrhythmiaWarningCategory> warningCategories;
 
-  /// Jumlah alasan yang dilampirkan pada peringatan.
+  /// Jumlah alasan yang dilampirkan pada peringatan (0 bila tidak ada).
   final int reasonsCount;
 
   // ─── Perhitungan latensi ───────────────────────────────────────────────────
 
-  /// Waktu dari sensor OEM sampai data tersedia di Health Connect.
-  ///
-  /// Diestimasi sebagai: [fetchCompletedAt] - [triggerMetricTimestamp].
-  /// Nilai ini mencakup delay sinkronisasi perangkat (wearable → app OEM →
-  /// Health Connect) ditambah interval polling aplikasi kita.
   Duration get oemToHealthConnectLatency =>
       fetchCompletedAt.difference(triggerMetricTimestamp);
 
-  /// Waktu dari data diterima aplikasi sampai warning muncul di UI.
-  ///
-  /// Murni overhead pemrosesan internal aplikasi.
   Duration get healthConnectToAppLatency =>
       warningDisplayedAt.difference(fetchCompletedAt);
 
-  /// Total end-to-end: dari sensor sampai warning tampil.
   Duration get endToEndLatency =>
       warningDisplayedAt.difference(triggerMetricTimestamp);
 
-  /// Apakah sampel valid untuk dimasukkan ke statistik.
-  ///
-  /// Sampel dianggap invalid jika:
-  ///   - [triggerMetricTimestamp] di masa depan (clock skew).
-  ///   - [endToEndLatency] negatif.
   bool get isValid =>
       !triggerMetricTimestamp.isAfter(warningDisplayedAt) &&
       !endToEndLatency.isNegative;
 
-  /// Label kategori gabungan yang siap ditampilkan di UI.
+  bool get hasWarning => warningLevel != ArrhythmiaWarningLevel.none;
+
+  /// Label gabungan kategori (siap pakai di UI).
   String get categoriesLabel {
-    if (warningCategories.isEmpty) return 'Tanpa kategori jantung';
+    if (warningCategories.isEmpty) return '—';
     return warningCategories.map(categoryLabel).join(' + ');
+  }
+
+  /// Label ringkas mode pemicu untuk UI.
+  String get triggerModeLabel {
+    return switch (triggerMode) {
+      SampleTriggerMode.newMetric => 'Data baru',
+      SampleTriggerMode.manualTrial => 'Percobaan manual',
+      SampleTriggerMode.warningChange => 'Perubahan warning',
+    };
   }
 
   Map<String, dynamic> toJson() => {
         'id': id.toIso8601String(),
+        'trigger_mode': triggerMode.name,
         'trigger_metric_timestamp': triggerMetricTimestamp.toIso8601String(),
         'trigger_metric_type': triggerMetricType.name,
         'trigger_metric_value': triggerMetricValue,
@@ -118,15 +133,13 @@ class WarningLatencySampleEntity extends Equatable {
         triggerMetricValue,
         fetchCompletedAt,
         warningDisplayedAt,
+        triggerMode,
         warningLevel,
         warningCategories,
         reasonsCount,
       ];
 
-  /// Helper untuk menemukan metrik pemicu dari daftar metrik.
-  ///
-  /// Memilih metrik terbaru dari jenis yang berpotensi memicu warning
-  /// (heart rate / SpO2 / body temperature).
+  /// Memilih metrik terbaru dari tipe yang relevan untuk latensi.
   static HealthMetricEntity? pickTriggerMetric(
     List<HealthMetricEntity> metrics,
   ) {
@@ -134,6 +147,8 @@ class WarningLatencySampleEntity extends Equatable {
       HealthMetricType.heartRate,
       HealthMetricType.oxygenSaturation,
       HealthMetricType.bodyTemperature,
+      HealthMetricType.steps,
+      HealthMetricType.activeCalories,
     };
 
     HealthMetricEntity? latest;

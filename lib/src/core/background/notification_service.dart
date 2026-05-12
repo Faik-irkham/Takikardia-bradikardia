@@ -25,7 +25,11 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
-  Future<void> initialize() async {
+  /// [requestPermission] — hanya true saat dipanggil dari UI/foreground.
+  /// Saat dipanggil dari isolate Workmanager, plugin tidak bisa mengakses
+  /// Activity Context → [requestNotificationsPermission] akan NPE. Lewati
+  /// permintaan izin di background; izin sudah diminta saat foreground init.
+  Future<void> initialize({bool requestPermission = true}) async {
     if (_initialized) return;
 
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -57,18 +61,29 @@ class NotificationService {
         ),
       );
 
-      // Minta izin notifikasi (Android 13+).
-      await androidImpl.requestNotificationsPermission();
+      // Minta izin notifikasi (Android 13+). Hanya aman dari UI isolate.
+      if (requestPermission) {
+        try {
+          await androidImpl.requestNotificationsPermission();
+        } catch (error) {
+          debugPrint(
+            '[NotificationService] requestNotificationsPermission skipped: $error',
+          );
+        }
+      }
     }
 
     _initialized = true;
-    debugPrint('[NotificationService] Initialized');
+    debugPrint(
+      '[NotificationService] Initialized (requestPermission=$requestPermission)',
+    );
   }
 
   /// Tampilkan notifikasi peringatan jika warning aktif.
   Future<void> showWarningNotification(ArrhythmiaWarningEntity warning) async {
     if (!_initialized) {
-      await initialize();
+      // Auto-init: skip permission request agar aman dari isolate background.
+      await initialize(requestPermission: false);
     }
     if (!warning.hasAlert) return;
 

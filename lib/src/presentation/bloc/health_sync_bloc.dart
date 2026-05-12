@@ -130,14 +130,17 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
       }
 
       final warning = _warningAssessor.assess(metrics);
+      final uiEmittedAt = DateTime.now();
 
-      // Catat latensi: dari timestamp data terbaru di Health Connect
-      // sampai warning ini muncul ke UI.
-      _warningLatencyTracker.onWarningEvaluated(
-        warning: warning,
+      // Catat sampel latensi untuk setiap fetch: sampel direkam otomatis
+      // bila ada metrik baru atau warning berubah. Tidak bergantung pada
+      // ada/tidaknya anomali, jadi pengujian tetap menghasilkan data
+      // meski subjek sehat.
+      _warningLatencyTracker.onFetchCompleted(
         metrics: metrics,
         fetchCompletedAt: fetchCompletedAt,
-        warningDisplayedAt: DateTime.now(),
+        uiEmittedAt: uiEmittedAt,
+        warning: warning,
       );
 
       // Pop-out notifikasi lokal saat foreground juga, dengan dedup
