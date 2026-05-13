@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/background/notification_service.dart';
 import '../../core/error/health_failures.dart';
+import '../../data/services/local_cache_service.dart';
 import '../../data/services/supabase_sync_service.dart';
 import '../../data/services/warning_latency_tracker.dart';
 import '../../domain/entities/arrhythmia_warning_entity.dart';
@@ -30,10 +31,13 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
     on<HealthSyncReset>(_onHealthSyncReset);
     on<HealthConnectInstallRequested>(_onHealthConnectInstallRequested);
     on<HealthLiveModeToggled>(_onHealthLiveModeToggled);
+    on<HealthCacheLoaded>(_onCacheLoaded);
 
     WidgetsBinding.instance.addObserver(this);
     _startAutoRefreshTimer();
-    add(const HealthSyncRequested(lookback: _autoSeedLookback));
+
+    // Muat cache lokal terlebih dahulu, lalu fetch data terbaru.
+    _loadCachedData();
   }
 
   final SyncHealthDataUseCase _syncHealthDataUseCase;
@@ -55,6 +59,43 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
   /// Apakah aplikasi sedang di foreground. Berguna agar UI bisa menampilkan
   /// indikator mode auto-refresh (1 menit foreground, 5 menit background).
   bool get isAppInForeground => _isAppInForeground;
+
+  /// Muat data dari cache lokal, lalu trigger fetch data terbaru.
+  Future<void> _loadCachedData() async {
+    // Muat sampel latensi dari cache.
+    await _warningLatencyTracker.loadFromCache();
+
+    // Muat metrik dari cache.
+    final cachedMetrics = await LocalCacheService.instance.loadMetrics();
+    final lastSyncAt = await LocalCacheService.instance.loadLastSyncAt();
+
+    if (cachedMetrics.isNotEmpty) {
+      add(HealthCacheLoaded(
+        metrics: cachedMetrics,
+        syncedAt: lastSyncAt,
+      ));
+    }
+
+    // Selalu fetch data terbaru setelah cache dimuat.
+    add(const HealthSyncRequested(lookback: _autoSeedLookback));
+  }
+
+  void _onCacheLoaded(
+    HealthCacheLoaded event,
+    Emitter<HealthSyncState> emit,
+  ) {
+    // Hanya tampilkan cache jika belum ada data (belum selesai fetch).
+    if (state.metrics.isEmpty) {
+      final warning = _warningAssessor.assess(event.metrics);
+      emit(state.copyWith(
+        status: HealthSyncStatus.success,
+        metrics: event.metrics,
+        arrhythmiaWarning: warning,
+        syncedAt: event.syncedAt,
+        clearError: true,
+      ));
+    }
+  }
 
   // Sesuai dokumentasi Android Health Connect:
   // "Rate limiting applies to all Health Connect API calls."
@@ -158,6 +199,9 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
           isLiveModeEnabled: state.isLiveModeEnabled,
         ),
       );
+
+      // Simpan metrik ke cache lokal agar tersedia saat app dibuka kembali.
+      unawaited(LocalCacheService.instance.saveMetrics(metrics));
 
       // Upload ke Supabase secara fire-and-forget.
       // Kegagalan upload tidak mengganggu tampilan data lokal.
@@ -298,6 +342,8 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
     HealthSyncReset event,
     Emitter<HealthSyncState> emit,
   ) {
+    _warningLatencyTracker.clear();
+    unawaited(LocalCacheService.instance.clearAll());
     emit(const HealthSyncState());
     add(const HealthSyncRequested(lookback: _autoSeedLookback));
   }

@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../../domain/entities/health_metric_entity.dart';
+
 sealed class HealthSyncEvent extends Equatable {
   const HealthSyncEvent();
 
@@ -37,4 +39,15 @@ final class HealthLiveModeToggled extends HealthSyncEvent {
 
   @override
   List<Object?> get props => [enabled];
+}
+
+/// Event internal: cache lokal berhasil dimuat.
+final class HealthCacheLoaded extends HealthSyncEvent {
+  const HealthCacheLoaded({required this.metrics, this.syncedAt});
+
+  final List<HealthMetricEntity> metrics;
+  final DateTime? syncedAt;
+
+  @override
+  List<Object?> get props => [metrics, syncedAt];
 }

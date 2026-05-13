@@ -125,6 +125,40 @@ class WarningLatencySampleEntity extends Equatable {
         'end_to_end_ms': endToEndLatency.inMilliseconds,
       };
 
+  factory WarningLatencySampleEntity.fromJson(Map<String, dynamic> json) {
+    return WarningLatencySampleEntity(
+      id: DateTime.parse(json['id'] as String),
+      triggerMetricTimestamp:
+          DateTime.parse(json['trigger_metric_timestamp'] as String),
+      triggerMetricType: HealthMetricType.values.firstWhere(
+        (e) => e.name == json['trigger_metric_type'],
+        orElse: () => HealthMetricType.heartRate,
+      ),
+      triggerMetricValue: (json['trigger_metric_value'] as num).toDouble(),
+      fetchCompletedAt: DateTime.parse(json['fetch_completed_at'] as String),
+      warningDisplayedAt:
+          DateTime.parse(json['warning_displayed_at'] as String),
+      triggerMode: SampleTriggerMode.values.firstWhere(
+        (e) => e.name == json['trigger_mode'],
+        orElse: () => SampleTriggerMode.newMetric,
+      ),
+      warningLevel: ArrhythmiaWarningLevel.values.firstWhere(
+        (e) => e.name == json['warning_level'],
+        orElse: () => ArrhythmiaWarningLevel.none,
+      ),
+      warningCategories: (json['warning_categories'] as List<dynamic>?)
+              ?.map(
+                (name) => ArrhythmiaWarningCategory.values.firstWhere(
+                  (e) => e.name == name,
+                  orElse: () => ArrhythmiaWarningCategory.arrhythmia,
+                ),
+              )
+              .toSet() ??
+          const <ArrhythmiaWarningCategory>{},
+      reasonsCount: (json['reasons_count'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   @override
   List<Object?> get props => [
         id,

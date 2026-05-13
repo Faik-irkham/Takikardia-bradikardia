@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../domain/entities/arrhythmia_warning_entity.dart';
 import '../../domain/entities/health_metric_entity.dart';
 import '../../domain/entities/warning_latency_sample_entity.dart';
+import 'local_cache_service.dart';
 
 /// Pelacak latensi sinkronisasi.
 ///
@@ -25,6 +26,9 @@ import '../../domain/entities/warning_latency_sample_entity.dart';
 /// Bila saat sampel direkam kebetulan sedang ada warning aktif dengan
 /// level/kategori yang berubah, sampel itu ditandai ekstra sebagai
 /// `warningChange` (overrides mode default) untuk audit klinis.
+///
+/// Sampel disimpan secara otomatis ke SharedPreferences setiap kali ada
+/// sampel baru, sehingga data tidak hilang saat aplikasi ditutup.
 class WarningLatencyTracker {
   WarningLatencyTracker({int historyLimit = 500})
       : _historyLimit = historyLimit;
@@ -34,12 +38,17 @@ class WarningLatencyTracker {
   final StreamController<WarningLatencySampleEntity> _controller =
       StreamController<WarningLatencySampleEntity>.broadcast();
 
+  bool _loaded = false;
+
   Stream<WarningLatencySampleEntity> get sampleStream => _controller.stream;
 
   List<WarningLatencySampleEntity> get samples => List.unmodifiable(_samples);
 
   WarningLatencySampleEntity? get lastSample =>
       _samples.isEmpty ? null : _samples.last;
+
+  /// Apakah data sudah dimuat dari cache.
+  bool get isLoaded => _loaded;
 
   // State dedup.
   DateTime? _lastRecordedTriggerTimestamp;
@@ -49,6 +58,33 @@ class WarningLatencyTracker {
 
   // Flag percobaan manual yang menunggu metrik baru berikutnya.
   bool _pendingManualTrial = false;
+
+  /// Muat sampel dari cache lokal. Dipanggil sekali saat inisialisasi.
+  Future<void> loadFromCache() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final cached = await LocalCacheService.instance.loadLatencySamples();
+      if (cached.isNotEmpty) {
+        _samples.addAll(cached);
+        // Restore dedup state dari sampel terakhir.
+        final last = _samples.last;
+        _lastRecordedTriggerTimestamp = last.triggerMetricTimestamp;
+        _lastSeenLevel = last.warningLevel;
+        _lastSeenCategories = Set.unmodifiable(last.warningCategories);
+        debugPrint(
+          '[WarningLatencyTracker] ${cached.length} sampel dimuat dari cache.',
+        );
+      }
+    } catch (e) {
+      debugPrint('[WarningLatencyTracker] Gagal muat cache: $e');
+    }
+  }
+
+  /// Simpan sampel ke cache lokal (fire-and-forget).
+  void _persistSamples() {
+    LocalCacheService.instance.saveLatencySamples(_samples);
+  }
 
   /// Tandai bahwa sampel berikutnya harus dianggap percobaan manual.
   ///
@@ -136,6 +172,7 @@ class WarningLatencyTracker {
     _lastSeenCategories = Set.unmodifiable(warning.categories);
 
     _controller.add(sample);
+    _persistSamples();
 
     debugPrint(
       '[WarningLatencyTracker] Sampel #${_samples.length} (${sample.triggerModeLabel}): '
@@ -260,6 +297,7 @@ class WarningLatencyTracker {
     _lastSeenLevel = ArrhythmiaWarningLevel.none;
     _lastSeenCategories = const <ArrhythmiaWarningCategory>{};
     _pendingManualTrial = false;
+    _persistSamples();
   }
 
   Map<String, dynamic> export() {
