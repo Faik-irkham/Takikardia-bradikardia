@@ -19,19 +19,12 @@ class HealthSyncPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.white,
       appBar: AppBar(
         elevation: 0,
         scrolledUnderElevation: 0,
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Colors.blue[600]!, Colors.purple[600]!],
-            ),
-          ),
-        ),
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         title: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,7 +32,7 @@ class HealthSyncPage extends StatelessWidget {
             Text(
               'Health Sync',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Colors.white,
+                color: const Color(0xFF212121),
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -47,127 +40,124 @@ class HealthSyncPage extends StatelessWidget {
               'Data Sinkronisasi Kesehatan',
               style: Theme.of(
                 context,
-              ).textTheme.labelSmall?.copyWith(color: Colors.white70),
+              ).textTheme.labelSmall?.copyWith(color: const Color(0xFF757575)),
             ),
           ],
         ),
         centerTitle: false,
-      ),
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Colors.blue[50]!, Colors.purple[50]!],
-          ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(color: const Color(0xFFE0E0E0), height: 1),
         ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildActionButtons(context),
-                  const SizedBox(height: 24),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildActionButtons(context),
+                const SizedBox(height: 24),
 
-                  // Status Card
-                  BlocBuilder<HealthSyncBloc, HealthSyncState>(
-                    builder: (context, state) {
-                      return _StatusCard(state: state);
-                    },
-                  ),
-                  const SizedBox(height: 24),
+                // Status Card
+                BlocBuilder<HealthSyncBloc, HealthSyncState>(
+                  builder: (context, state) {
+                    return _StatusCard(state: state);
+                  },
+                ),
+                const SizedBox(height: 24),
 
-                  BlocBuilder<HealthSyncBloc, HealthSyncState>(
-                    builder: (context, state) {
-                      if (!state.arrhythmiaWarning.hasAlert) {
-                        return const SizedBox.shrink();
-                      }
+                BlocBuilder<HealthSyncBloc, HealthSyncState>(
+                  builder: (context, state) {
+                    if (!state.arrhythmiaWarning.hasAlert) {
+                      return const SizedBox.shrink();
+                    }
 
-                      return _WarningCard(warning: state.arrhythmiaWarning);
-                    },
-                  ),
+                    return _WarningCard(warning: state.arrhythmiaWarning);
+                  },
+                ),
 
-                  const SizedBox(height: 24),
+                const SizedBox(height: 24),
 
-                  // Content Section
-                  BlocBuilder<HealthSyncBloc, HealthSyncState>(
-                    builder: (context, state) {
-                      if (state.status == HealthSyncStatus.loading &&
-                          state.metrics.isEmpty) {
-                        return _LoadingState();
-                      }
+                // Content Section
+                BlocBuilder<HealthSyncBloc, HealthSyncState>(
+                  builder: (context, state) {
+                    if (state.status == HealthSyncStatus.loading &&
+                        state.metrics.isEmpty) {
+                      return _LoadingState();
+                    }
 
-                      if (state.status == HealthSyncStatus.failure &&
-                          state.metrics.isEmpty) {
-                        return _FailureState(
-                          errorMessage: state.errorMessage,
-                          requiresInstall: state.requiresHealthConnectInstall,
-                          onInstallTap: () {
-                            context.read<HealthSyncBloc>().add(
-                              const HealthConnectInstallRequested(),
-                            );
-                          },
-                        );
-                      }
+                    if (state.status == HealthSyncStatus.failure &&
+                        state.metrics.isEmpty) {
+                      return _FailureState(
+                        errorMessage: state.errorMessage,
+                        requiresInstall: state.requiresHealthConnectInstall,
+                        onInstallTap: () {
+                          context.read<HealthSyncBloc>().add(
+                            const HealthConnectInstallRequested(),
+                          );
+                        },
+                      );
+                    }
 
-                      if (state.status == HealthSyncStatus.loading &&
-                          state.metrics.isNotEmpty) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.blue.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: Colors.blue.withValues(alpha: 0.2),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      'Memperbarui data terbaru...',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ),
-                                ],
+                    if (state.status == HealthSyncStatus.loading &&
+                        state.metrics.isNotEmpty) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF5F5F5),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFBDBDBD),
                               ),
                             ),
-                            const SizedBox(height: 20),
-                            _buildMetricsContent(context, state),
-                          ],
-                        );
-                      }
+                            child: Row(
+                              children: [
+                                const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Color(0xFF1565C0),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'Memperbarui data terbaru...',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF212121),
+                                        ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          _buildMetricsContent(context, state),
+                        ],
+                      );
+                    }
 
-                      if (state.metrics.isEmpty &&
-                          state.status == HealthSyncStatus.success) {
-                        return _EmptyState();
-                      }
-                      return _buildMetricsContent(context, state);
-                    },
-                  ),
-                ],
-              ),
+                    if (state.metrics.isEmpty &&
+                        state.status == HealthSyncStatus.success) {
+                      return _EmptyState();
+                    }
+                    return _buildMetricsContent(context, state);
+                  },
+                ),
+              ],
             ),
           ),
         ),
@@ -182,56 +172,44 @@ class HealthSyncPage extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Colors.red[400]!, Colors.red[600]!],
-                  ),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: TextButton.icon(
-                  onPressed: () {
-                    context.read<HealthSyncBloc>().add(const HealthSyncReset());
-                  },
-                  icon: const Icon(Icons.delete_sweep, color: Colors.white),
-                  label: const Text(
-                    'Bersihkan data',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+              child: FilledButton.icon(
+                onPressed: () {
+                  context.read<HealthSyncBloc>().add(const HealthSyncReset());
+                },
+                icon: const Icon(Icons.delete_sweep, size: 20),
+                label: const Text('Bersihkan data'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFC62828),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Colors.indigo[400]!, Colors.indigo[600]!],
-                  ),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: TextButton.icon(
-                  onPressed: () {
-                    final bloc = context.read<HealthSyncBloc>();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => BlocProvider.value(
-                          value: bloc,
-                          child: const WarningLatencyPage(),
-                        ),
+              child: FilledButton.icon(
+                onPressed: () {
+                  final bloc = context.read<HealthSyncBloc>();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => BlocProvider.value(
+                        value: bloc,
+                        child: const WarningLatencyPage(),
                       ),
-                    );
-                  },
-                  icon: const Icon(Icons.timer_outlined, color: Colors.white),
-                  label: const Text(
-                    'Uji Latensi',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.timer_outlined, size: 20),
+                label: const Text('Uji Latensi'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF1565C0),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
               ),
@@ -290,16 +268,9 @@ class _WarningCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            warningColor.withValues(alpha: 0.16),
-            warningColor.withValues(alpha: 0.06),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: warningColor.withValues(alpha: 0.22)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: warningColor, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,11 +377,11 @@ class _WarningCard extends StatelessWidget {
 
   Color _warningColor(ArrhythmiaWarningLevel level) {
     return switch (level) {
-      ArrhythmiaWarningLevel.none => Colors.green,
-      ArrhythmiaWarningLevel.low => Colors.teal,
-      ArrhythmiaWarningLevel.elevated => Colors.orange,
-      ArrhythmiaWarningLevel.high => Colors.deepOrange,
-      ArrhythmiaWarningLevel.critical => Colors.red,
+      ArrhythmiaWarningLevel.none => const Color(0xFF2E7D32),
+      ArrhythmiaWarningLevel.low => const Color(0xFF00695C),
+      ArrhythmiaWarningLevel.elevated => const Color(0xFFE65100),
+      ArrhythmiaWarningLevel.high => const Color(0xFFBF360C),
+      ArrhythmiaWarningLevel.critical => const Color(0xFFB71C1C),
     };
   }
 
@@ -468,14 +439,14 @@ class _AutoSyncStatusCardState extends State<_AutoSyncStatusCard>
             'mengirim notifikasi jika ada peringatan.'
         : 'Aplikasi di latar belakang. Notifikasi akan muncul bila ada '
             'peringatan baru.';
-    final color = isForeground ? Colors.green : Colors.blueGrey;
+    final color = isForeground ? const Color(0xFF2E7D32) : const Color(0xFF37474F);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+        border: Border.all(color: color, width: 1),
       ),
       child: Row(
         children: [
@@ -502,8 +473,8 @@ class _AutoSyncStatusCardState extends State<_AutoSyncStatusCard>
                 const SizedBox(height: 2),
                 Text(
                   detail,
-                  style: TextStyle(
-                    color: Colors.grey[700],
+                  style: const TextStyle(
+                    color: Color(0xFF424242),
                     fontSize: 11,
                   ),
                 ),
@@ -528,9 +499,9 @@ class _CategoryChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: accentColor.withValues(alpha: 0.16),
+        color: accentColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+        border: Border.all(color: accentColor, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -574,16 +545,9 @@ class _StatusCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            statusColor.withValues(alpha: 0.15),
-            statusColor.withValues(alpha: 0.05),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: statusColor.withValues(alpha: 0.3), width: 1),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: statusColor, width: 1.5),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -666,19 +630,19 @@ class _StatusCard extends StatelessWidget {
                   icon: Icons.sensors,
                   label: 'Sensor Aktif',
                   value: sensorTypeCount.toString(),
-                  color: Colors.deepPurple,
+                  color: const Color(0xFF4A148C),
                 ),
                 _StatCard(
                   icon: Icons.emoji_events,
                   label: 'Target',
                   value: '8',
-                  color: Colors.green,
+                  color: const Color(0xFF2E7D32),
                 ),
                 _StatCard(
                   icon: Icons.data_usage,
                   label: 'Total Data',
                   value: state.metrics.length.toString(),
-                  color: Colors.teal,
+                  color: const Color(0xFF00695C),
                 ),
               ],
             ),
@@ -692,18 +656,19 @@ class _StatusCard extends StatelessWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.grey[100],
+                  color: const Color(0xFFF5F5F5),
                   borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFBDBDBD)),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.schedule, size: 16, color: Colors.grey[600]),
+                    const Icon(Icons.schedule, size: 16, color: Color(0xFF424242)),
                     const SizedBox(width: 8),
                     Text(
                       'Terakhir sinkron: ${DateFormat('dd MMM HH:mm').format(state.syncedAt!)}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.grey[700],
-                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF212121),
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -762,10 +727,10 @@ class _StatusCard extends StatelessWidget {
 
   Color _statusColor() {
     return switch (state.status) {
-      HealthSyncStatus.initial => Colors.grey,
-      HealthSyncStatus.loading => Colors.orange,
-      HealthSyncStatus.success => Colors.green,
-      HealthSyncStatus.failure => Colors.red,
+      HealthSyncStatus.initial => const Color(0xFF616161),
+      HealthSyncStatus.loading => const Color(0xFFE65100),
+      HealthSyncStatus.success => const Color(0xFF2E7D32),
+      HealthSyncStatus.failure => const Color(0xFFC62828),
     };
   }
 
@@ -796,16 +761,9 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            color.withValues(alpha: 0.15),
-            color.withValues(alpha: 0.05),
-          ],
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
+        border: Border.all(color: color, width: 1),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -824,9 +782,10 @@ class _StatCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               label,
-              style: Theme.of(
-                context,
-              ).textTheme.labelSmall?.copyWith(color: Colors.grey[600]),
+              style: const TextStyle(
+                color: Color(0xFF424242),
+                fontSize: 11,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -897,17 +856,10 @@ class _SensorCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            sensorColor.withValues(alpha: 0.15),
-            sensorColor.withValues(alpha: 0.05),
-          ],
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: sensorColor.withValues(alpha: 0.2),
+          color: sensorColor,
           width: 1.5,
         ),
       ),
@@ -923,8 +875,9 @@ class _SensorCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: sensorColor.withValues(alpha: 0.25),
+                    color: sensorColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: sensorColor.withValues(alpha: 0.4)),
                   ),
                   child: Icon(sensorIcon, color: sensorColor, size: 18),
                 ),
@@ -937,7 +890,7 @@ class _SensorCard extends StatelessWidget {
                         sensorLabel,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: Colors.grey[800],
+                          color: const Color(0xFF212121),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -950,17 +903,23 @@ class _SensorCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: diagnostic.permissionGranted
-                              ? Colors.green.withValues(alpha: 0.2)
-                              : Colors.red.withValues(alpha: 0.2),
+                              ? const Color(0xFF2E7D32).withValues(alpha: 0.15)
+                              : const Color(0xFFC62828).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: diagnostic.permissionGranted
+                                ? const Color(0xFF2E7D32)
+                                : const Color(0xFFC62828),
+                            width: 0.5,
+                          ),
                         ),
                         child: Text(
                           diagnostic.permissionGranted ? '✓ ON' : '✗ OFF',
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 color: diagnostic.permissionGranted
-                                    ? Colors.green[700]
-                                    : Colors.red[700],
+                                    ? const Color(0xFF2E7D32)
+                                    : const Color(0xFFC62828),
                                 fontWeight: FontWeight.bold,
                                 fontSize: 10,
                               ),
@@ -992,7 +951,7 @@ class _SensorCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.65),
+                color: const Color(0xFFF5F5F5),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
@@ -1000,7 +959,7 @@ class _SensorCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Colors.grey[700],
+                  color: const Color(0xFF424242),
                   fontWeight: FontWeight.w600,
                   fontSize: 8.5,
                 ),
@@ -1012,14 +971,15 @@ class _SensorCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withValues(alpha: 0.15),
+                  color: const Color(0xFFE65100).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: const Color(0xFFE65100), width: 0.5),
                 ),
                 child: Text(
                   'Belum ada data',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Colors.orange[700],
-                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFFE65100),
+                    fontWeight: FontWeight.w600,
                     fontSize: 8.5,
                   ),
                 ),
@@ -1058,14 +1018,14 @@ class _SensorCard extends StatelessWidget {
 
   Color _sensorColor(HealthMetricType type) {
     return switch (type) {
-      HealthMetricType.activeCalories => Colors.orange,
-      HealthMetricType.bloodPressure => Colors.pink,
-      HealthMetricType.bodyTemperature => Colors.red,
-      HealthMetricType.distance => Colors.teal,
-      HealthMetricType.heartRate => Colors.green,
-      HealthMetricType.oxygenSaturation => Colors.indigo,
-      HealthMetricType.sleep => Colors.deepPurple,
-      HealthMetricType.steps => Colors.blue,
+      HealthMetricType.activeCalories => const Color(0xFFE65100),
+      HealthMetricType.bloodPressure => const Color(0xFFC2185B),
+      HealthMetricType.bodyTemperature => const Color(0xFFC62828),
+      HealthMetricType.distance => const Color(0xFF00695C),
+      HealthMetricType.heartRate => const Color(0xFF2E7D32),
+      HealthMetricType.oxygenSaturation => const Color(0xFF283593),
+      HealthMetricType.sleep => const Color(0xFF4A148C),
+      HealthMetricType.steps => const Color(0xFF1565C0),
     };
   }
 
@@ -1113,9 +1073,10 @@ class _StatBadge extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: Colors.grey[600],
+          style: const TextStyle(
+            color: Color(0xFF424242),
             fontSize: 9,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],
@@ -1130,43 +1091,38 @@ class _LoadingState extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [Colors.blue[400]!, Colors.purple[400]!],
-                  ),
-                ),
-              ),
-              const SizedBox(
-                width: 80,
-                height: 80,
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF1565C0).withValues(alpha: 0.12),
+              border: Border.all(color: const Color(0xFF1565C0), width: 2),
+            ),
+            child: const Center(
+              child: SizedBox(
+                width: 40,
+                height: 40,
                 child: CircularProgressIndicator(
                   strokeWidth: 4,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  color: Color(0xFF1565C0),
                 ),
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 24),
           Text(
             'Mengambil Data Kesehatan',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF212121),
+            ),
           ),
           const SizedBox(height: 8),
-          Text(
+          const Text(
             'Mohon tunggu, kami sedang sinkronisasi data dari perangkat Anda...',
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
+            style: TextStyle(color: Color(0xFF424242)),
           ),
         ],
       ),
@@ -1199,12 +1155,13 @@ class _FailureState extends StatelessWidget {
                 height: 80,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.red.withValues(alpha: 0.15),
+                  color: const Color(0xFFC62828).withValues(alpha: 0.1),
+                  border: Border.all(color: const Color(0xFFC62828), width: 2),
                 ),
-                child: Icon(
+                child: const Icon(
                   Icons.error_outline,
                   size: 44,
-                  color: Colors.red[500],
+                  color: Color(0xFFC62828),
                 ),
               ),
               const SizedBox(height: 24),
@@ -1212,24 +1169,25 @@ class _FailureState extends StatelessWidget {
                 'Sinkronisasi Gagal',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: Colors.red[700],
+                  color: const Color(0xFFC62828),
                 ),
               ),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.08),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                  border: Border.all(color: const Color(0xFFC62828)),
                 ),
                 child: Text(
                   errorMessage ??
                       'Terjadi kesalahan saat sinkronisasi data kesehatan.',
                   textAlign: TextAlign.center,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: Colors.red[700]),
+                  style: const TextStyle(
+                    color: Color(0xFF212121),
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               const SizedBox(height: 24),
@@ -1239,7 +1197,7 @@ class _FailureState extends StatelessWidget {
                   icon: const Icon(Icons.download),
                   label: const Text('Install Health Connect'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.blue[600],
+                    backgroundColor: const Color(0xFF1565C0),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
                       vertical: 12,
@@ -1267,30 +1225,30 @@ class _EmptyState extends StatelessWidget {
               height: 80,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.blue.withValues(alpha: 0.15),
+                color: const Color(0xFF1565C0).withValues(alpha: 0.1),
+                border: Border.all(color: const Color(0xFF1565C0), width: 2),
               ),
-              child: Icon(
+              child: const Icon(
                 Icons.health_and_safety_outlined,
                 size: 44,
-                color: Colors.blue[600],
+                color: Color(0xFF1565C0),
               ),
             ),
             const SizedBox(height: 24),
             Text(
               'Belum Ada Data',
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF212121),
+              ),
             ),
             const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24),
               child: Text(
                 'Tekan tombol "Sinkron" di atas untuk mengambil data kesehatan dari perangkat Anda.',
                 textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
+                style: TextStyle(color: Color(0xFF424242)),
               ),
             ),
           ],
@@ -1359,16 +1317,9 @@ class _DataListView extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            metricColor.withValues(alpha: 0.12),
-            metricColor.withValues(alpha: 0.04),
-          ],
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: metricColor.withValues(alpha: 0.2), width: 1),
+        border: Border.all(color: metricColor, width: 1.5),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -1581,8 +1532,9 @@ class _DataListView extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Text(
         '$label: $value',
@@ -1717,14 +1669,14 @@ class _DataListView extends StatelessWidget {
 
   Color _color(HealthMetricType type) {
     return switch (type) {
-      HealthMetricType.activeCalories => Colors.orange,
-      HealthMetricType.bloodPressure => Colors.pink,
-      HealthMetricType.bodyTemperature => Colors.red,
-      HealthMetricType.distance => Colors.teal,
-      HealthMetricType.heartRate => Colors.green,
-      HealthMetricType.oxygenSaturation => Colors.indigo,
-      HealthMetricType.sleep => Colors.deepPurple,
-      HealthMetricType.steps => Colors.blue,
+      HealthMetricType.activeCalories => const Color(0xFFE65100),
+      HealthMetricType.bloodPressure => const Color(0xFFC2185B),
+      HealthMetricType.bodyTemperature => const Color(0xFFC62828),
+      HealthMetricType.distance => const Color(0xFF00695C),
+      HealthMetricType.heartRate => const Color(0xFF2E7D32),
+      HealthMetricType.oxygenSaturation => const Color(0xFF283593),
+      HealthMetricType.sleep => const Color(0xFF4A148C),
+      HealthMetricType.steps => const Color(0xFF1565C0),
     };
   }
 }

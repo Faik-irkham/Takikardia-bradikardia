@@ -23,8 +23,23 @@ class WarningLatencyPage extends StatelessWidget {
     final tracker = context.read<HealthSyncBloc>().warningLatencyTracker;
 
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Latensi Peringatan'),
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF212121),
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        title: const Text(
+          'Latensi Peringatan',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            color: const Color(0xFFE0E0E0),
+            height: 1,
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: 'Bantuan',
@@ -207,7 +222,15 @@ class _ManualTrialCardState extends State<_ManualTrialCard> {
         : DateTime.now().difference(_armedAt!).inSeconds;
 
     return Card(
-      color: armed ? Colors.orange.shade50 : null,
+      elevation: 2,
+      color: armed ? const Color(0xFFFFF3E0) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: armed ? const Color(0xFFE65100) : const Color(0xFF1565C0),
+          width: 1.5,
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -217,7 +240,7 @@ class _ManualTrialCardState extends State<_ManualTrialCard> {
               children: [
                 Icon(
                   armed ? Icons.hourglass_top : Icons.science_outlined,
-                  color: armed ? Colors.orange.shade800 : Colors.blue.shade700,
+                  color: armed ? const Color(0xFFE65100) : const Color(0xFF1565C0),
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -227,49 +250,52 @@ class _ManualTrialCardState extends State<_ManualTrialCard> {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
-                    color:
-                        armed ? Colors.orange.shade900 : Colors.blue.shade800,
+                    color: armed ? const Color(0xFFE65100) : const Color(0xFF1565C0),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 10),
             if (armed) ...[
-              Text(
+              const Text(
                 'Lakukan aktivitas kecil sekarang agar smartwatch mencatat '
                 'data baru: jalan 20–30 detik, bangun dari duduk, atau naik '
                 'tangga singkat. Sampel akan masuk otomatis.',
-                style: TextStyle(color: Colors.grey.shade800),
+                style: TextStyle(color: Color(0xFF212121)),
               ),
               const SizedBox(height: 10),
               LinearProgressIndicator(
                 backgroundColor: Colors.orange.shade100,
-                color: Colors.orange.shade700,
+                color: const Color(0xFFE65100),
                 minHeight: 6,
               ),
               const SizedBox(height: 6),
               Text(
                 'Sudah menunggu ${waitedSeconds}s',
-                style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                style: const TextStyle(color: Color(0xFF424242), fontSize: 12),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: _cancelTrial,
                 icon: const Icon(Icons.close),
                 label: const Text('Batalkan'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFE65100),
+                  side: const BorderSide(color: Color(0xFFE65100)),
+                ),
               ),
             ] else ...[
-              Text(
+              const Text(
                 'Karena Anda dalam kondisi normal, pengujian tidak menunggu '
                 'warning. Tekan tombol di bawah, lakukan aktivitas kecil, '
                 'lalu sistem mencatat selisih waktu data smartwatch → UI '
                 'aplikasi.',
-                style: TextStyle(color: Colors.grey.shade800),
+                style: TextStyle(color: Color(0xFF212121)),
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.blue.shade700,
+                  backgroundColor: const Color(0xFF1565C0),
                 ),
                 onPressed: _startTrial,
                 icon: const Icon(Icons.play_arrow),
@@ -279,7 +305,7 @@ class _ManualTrialCardState extends State<_ManualTrialCard> {
               Text(
                 'Total percobaan tercatat: '
                 '${widget.tracker.manualTrialSamples.length}',
-                style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                style: const TextStyle(color: Color(0xFF424242), fontSize: 12),
               ),
             ],
           ],
@@ -342,21 +368,26 @@ class _IntroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.blue.shade50,
+      elevation: 2,
+      color: const Color(0xFFE8EAF6),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFF3949AB), width: 1),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            const Row(
               children: [
-                Icon(Icons.timer_outlined, color: Colors.blue.shade700),
-                const SizedBox(width: 8),
+                Icon(Icons.timer_outlined, color: Color(0xFF1A237E)),
+                SizedBox(width: 8),
                 Text(
                   'Latensi Peringatan',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: Colors.blue.shade800,
+                    color: Color(0xFF1A237E),
                     fontSize: 16,
                   ),
                 ),
@@ -368,13 +399,17 @@ class _IntroCard extends StatelessWidget {
               'di Health Connect) sampai aplikasi menampilkannya di UI. '
               'Tetap bekerja walau tidak ada peringatan aktif — sampel '
               'tercatat setiap kali ada data baru.',
+              style: TextStyle(color: Color(0xFF212121)),
             ),
             if (!hasData) ...[
               const SizedBox(height: 12),
               const Text(
                 'Belum ada sampel. Tekan "Mulai Percobaan" atau tunggu '
                 'sinkronisasi berikutnya dari smartwatch.',
-                style: TextStyle(fontStyle: FontStyle.italic),
+                style: TextStyle(
+                  fontStyle: FontStyle.italic,
+                  color: Color(0xFF424242),
+                ),
               ),
             ],
           ],
@@ -393,6 +428,12 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = tracker.samples.length;
     return Card(
+      elevation: 2,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFFBDBDBD)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -406,6 +447,7 @@ class _SummaryCard extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
+                    color: Color(0xFF212121),
                   ),
                 ),
                 Container(
@@ -414,12 +456,16 @@ class _SummaryCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade200,
+                    color: const Color(0xFF1A237E),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     '$n sampel',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],
@@ -479,12 +525,20 @@ class _StatRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: Colors.grey.shade600),
+          Icon(icon, size: 18, color: const Color(0xFF424242)),
           const SizedBox(width: 8),
-          Expanded(child: Text(label)),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(color: Color(0xFF212121)),
+            ),
+          ),
           Text(
             value,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF1A237E),
+            ),
           ),
         ],
       ),
@@ -503,6 +557,12 @@ class _CategoryStatsCard extends StatelessWidget {
     final stats = tracker.allCategoryStats;
 
     return Card(
+      elevation: 2,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFFBDBDBD)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -510,13 +570,17 @@ class _CategoryStatsCard extends StatelessWidget {
           children: [
             const Text(
               'Latensi per Kategori',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: Color(0xFF212121),
+              ),
             ),
             const SizedBox(height: 4),
-            Text(
+            const Text(
               'Membandingkan waktu deteksi untuk Takikardia, Bradikardia, '
               'dan Aritmia.',
-              style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+              style: TextStyle(color: Color(0xFF616161), fontSize: 12),
             ),
             const SizedBox(height: 12),
             for (final s in stats) ...[
@@ -544,8 +608,9 @@ class _CategoryStatsRow extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: accent.withValues(alpha: 0.14),
+            color: accent.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: accent.withValues(alpha: 0.5)),
           ),
           child: Icon(
             _categoryIcon(stats.category),
@@ -566,6 +631,7 @@ class _CategoryStatsRow extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: accent,
+                        fontSize: 14,
                       ),
                     ),
                   ),
@@ -575,7 +641,7 @@ class _CategoryStatsRow extends StatelessWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade200,
+                      color: const Color(0xFF424242),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -583,6 +649,7 @@ class _CategoryStatsRow extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
+                        color: Colors.white,
                       ),
                     ),
                   ),
@@ -590,10 +657,10 @@ class _CategoryStatsRow extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               if (stats.isEmpty)
-                Text(
+                const Text(
                   'Belum ada sampel untuk kategori ini.',
                   style: TextStyle(
-                    color: Colors.grey.shade600,
+                    color: Color(0xFF616161),
                     fontStyle: FontStyle.italic,
                     fontSize: 12,
                   ),
@@ -624,13 +691,13 @@ class _CategoryStatsRow extends StatelessWidget {
         children: [
           TextSpan(
             text: '$label: ',
-            style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+            style: const TextStyle(color: Color(0xFF616161), fontSize: 12),
           ),
           TextSpan(
             text: value,
             style: const TextStyle(
-              color: Colors.black87,
-              fontWeight: FontWeight.w600,
+              color: Color(0xFF212121),
+              fontWeight: FontWeight.w700,
               fontSize: 12,
             ),
           ),
@@ -642,9 +709,9 @@ class _CategoryStatsRow extends StatelessWidget {
 
 Color _categoryColor(ArrhythmiaWarningCategory category) {
   return switch (category) {
-    ArrhythmiaWarningCategory.tachycardia => Colors.deepOrange,
-    ArrhythmiaWarningCategory.bradycardia => Colors.indigo,
-    ArrhythmiaWarningCategory.arrhythmia => Colors.purple,
+    ArrhythmiaWarningCategory.tachycardia => const Color(0xFFD32F2F),
+    ArrhythmiaWarningCategory.bradycardia => const Color(0xFF1565C0),
+    ArrhythmiaWarningCategory.arrhythmia => const Color(0xFF6A1B9A),
   };
 }
 
@@ -669,6 +736,12 @@ class _ScientificTableCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      elevation: 2,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFF388E3C), width: 1.5),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -679,33 +752,37 @@ class _ScientificTableCard extends StatelessWidget {
                 const Expanded(
                   child: Text(
                     'Tabel 2. Sampel Pengujian Latensi Sinkronisasi',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: Color(0xFF1B5E20),
+                    ),
                   ),
                 ),
                 IconButton(
                   tooltip: 'Salin tabel (TSV)',
-                  icon: const Icon(Icons.copy, size: 20),
+                  icon: const Icon(Icons.copy, size: 20, color: Color(0xFF388E3C)),
                   onPressed:
                       samples.isEmpty ? null : () => _copyTsv(context),
                 ),
               ],
             ),
             const SizedBox(height: 4),
-            Text(
+            const Text(
               'Hanya mencantumkan percobaan terkontrol. Format siap disalin '
               'ke Word / Google Docs. ∆t = selisih antara waktu notifikasi '
               'UI muncul dengan waktu data di smartwatch/OEM.',
-              style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+              style: TextStyle(color: Color(0xFF424242), fontSize: 12),
             ),
             const SizedBox(height: 12),
             if (samples.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text(
                   'Belum ada percobaan. Gunakan tombol "Mulai Percobaan" di '
                   'atas untuk menambah baris.',
                   style: TextStyle(
-                    color: Colors.grey.shade600,
+                    color: Color(0xFF616161),
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -718,9 +795,12 @@ class _ScientificTableCard extends StatelessWidget {
                   headingRowHeight: 40,
                   dataRowMinHeight: 36,
                   dataRowMaxHeight: 42,
+                  headingRowColor: WidgetStateProperty.all(
+                    const Color(0xFFE8F5E9),
+                  ),
                   headingTextStyle: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+                    color: Color(0xFF1B5E20),
                   ),
                   columns: const [
                     DataColumn(label: Text('Percobaan Ke-')),
@@ -799,21 +879,26 @@ class _LastSampleCard extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return Card(
-      color: Colors.green.shade50,
+      elevation: 2,
+      color: const Color(0xFFF1F8E9),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFF2E7D32), width: 1.5),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            const Row(
               children: [
-                Icon(Icons.bolt, color: Colors.green.shade700),
-                const SizedBox(width: 8),
+                Icon(Icons.bolt, color: Color(0xFF2E7D32)),
+                SizedBox(width: 8),
                 Text(
                   'Sampel Terbaru',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: Colors.green.shade800,
+                    color: Color(0xFF1B5E20),
                     fontSize: 16,
                   ),
                 ),
@@ -848,10 +933,10 @@ class _LastSampleCard extends StatelessWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: _categoryColor(c).withValues(alpha: 0.14),
+                          color: _categoryColor(c).withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
-                            color: _categoryColor(c).withValues(alpha: 0.35),
+                            color: _categoryColor(c).withValues(alpha: 0.6),
                           ),
                         ),
                         child: Row(
@@ -985,6 +1070,12 @@ class _SamplesList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (samples.isEmpty) return const SizedBox.shrink();
     return Card(
+      elevation: 2,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFFBDBDBD)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -995,6 +1086,7 @@ class _SamplesList extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
+                color: Color(0xFF212121),
               ),
             ),
             const SizedBox(height: 8),
@@ -1137,7 +1229,7 @@ class _DetailRow extends StatelessWidget {
             width: 180,
             child: Text(
               label,
-              style: TextStyle(color: Colors.grey.shade700),
+              style: const TextStyle(color: Color(0xFF424242)),
             ),
           ),
           Expanded(
@@ -1145,8 +1237,8 @@ class _DetailRow extends StatelessWidget {
               value,
               textAlign: TextAlign.right,
               style: TextStyle(
-                fontWeight: emphasize ? FontWeight.bold : FontWeight.w500,
-                color: emphasize ? Colors.blue.shade800 : null,
+                fontWeight: emphasize ? FontWeight.bold : FontWeight.w600,
+                color: emphasize ? const Color(0xFF1A237E) : const Color(0xFF212121),
               ),
             ),
           ),
@@ -1212,10 +1304,10 @@ String _levelLabel(ArrhythmiaWarningLevel level) {
 
 Color _levelColor(ArrhythmiaWarningLevel level) {
   return switch (level) {
-    ArrhythmiaWarningLevel.none => Colors.green,
-    ArrhythmiaWarningLevel.low => Colors.teal,
-    ArrhythmiaWarningLevel.elevated => Colors.orange,
-    ArrhythmiaWarningLevel.high => Colors.deepOrange,
-    ArrhythmiaWarningLevel.critical => Colors.red,
+    ArrhythmiaWarningLevel.none => const Color(0xFF2E7D32),
+    ArrhythmiaWarningLevel.low => const Color(0xFF00695C),
+    ArrhythmiaWarningLevel.elevated => const Color(0xFFE65100),
+    ArrhythmiaWarningLevel.high => const Color(0xFFBF360C),
+    ArrhythmiaWarningLevel.critical => const Color(0xFFB71C1C),
   };
 }
