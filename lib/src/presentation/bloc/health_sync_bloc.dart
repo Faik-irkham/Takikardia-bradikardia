@@ -7,11 +7,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/background/notification_service.dart';
 import '../../core/error/health_failures.dart';
 import '../../data/services/local_cache_service.dart';
-import '../../data/services/supabase_sync_service.dart';
 import '../../data/services/warning_latency_tracker.dart';
 import '../../domain/entities/arrhythmia_warning_entity.dart';
-import '../../domain/entities/health_metric_entity.dart';
-import '../../domain/entities/health_sensor_diagnostic_entity.dart';
 import '../../domain/services/arrhythmia_warning_assessor.dart';
 import '../../domain/usecases/sync_health_data_usecase.dart';
 import 'health_sync_event.dart';
@@ -20,10 +17,8 @@ import 'health_sync_state.dart';
 class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with WidgetsBindingObserver {
   HealthSyncBloc({
     required SyncHealthDataUseCase syncHealthDataUseCase,
-    required SupabaseSyncService supabaseSyncService,
     WarningLatencyTracker? warningLatencyTracker,
   }) : _syncHealthDataUseCase = syncHealthDataUseCase,
-       _supabaseSyncService = supabaseSyncService,
        _warningLatencyTracker = warningLatencyTracker ?? WarningLatencyTracker(),
        _warningAssessor = const ArrhythmiaWarningAssessor(),
        super(const HealthSyncState()) {
@@ -41,7 +36,6 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
   }
 
   final SyncHealthDataUseCase _syncHealthDataUseCase;
-  final SupabaseSyncService _supabaseSyncService;
   final WarningLatencyTracker _warningLatencyTracker;
   final ArrhythmiaWarningAssessor _warningAssessor;
   Timer? _liveRefreshTimer;
@@ -202,15 +196,6 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
 
       // Simpan metrik ke cache lokal agar tersedia saat app dibuka kembali.
       unawaited(LocalCacheService.instance.saveMetrics(metrics));
-
-      // Upload ke Supabase secara fire-and-forget.
-      // Kegagalan upload tidak mengganggu tampilan data lokal.
-      _uploadToSupabase(
-        fetchedMetrics: fetchedMetrics,
-        diagnostics: diagnostics,
-        warning: warning,
-        lookbackHours: event.lookback.inHours,
-      );
     } on HealthConnectUnavailableFailure catch (failure) {
       if (event.backgroundRefresh && state.metrics.isNotEmpty) {
         emit(
@@ -346,41 +331,6 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
     unawaited(LocalCacheService.instance.clearAll());
     emit(const HealthSyncState());
     add(const HealthSyncRequested(lookback: _autoSeedLookback));
-  }
-
-  /// Upload hasil sync ke Supabase secara fire-and-forget.
-  ///
-  /// Dipanggil setelah emit success agar UI tidak menunggu proses upload.
-  /// Error diabaikan dengan diam — tidak ada retry, tidak ada notifikasi ke UI.
-  Future<void> _uploadToSupabase({
-    required List<HealthMetricEntity> fetchedMetrics,
-    required List<HealthSensorDiagnosticEntity> diagnostics,
-    required ArrhythmiaWarningEntity warning,
-    required int lookbackHours,
-  }) async {
-    try {
-      final sessionId = await _supabaseSyncService.startSyncSession(
-        lookbackHours: lookbackHours,
-      );
-
-      await Future.wait([
-        _supabaseSyncService.uploadMetrics(fetchedMetrics),
-        _supabaseSyncService.uploadArrhythmiaWarning(warning),
-        _supabaseSyncService.uploadDiagnostics(
-          diagnostics: diagnostics,
-          syncSessionId: sessionId,
-        ),
-      ]);
-
-      if (sessionId != null) {
-        await _supabaseSyncService.completeSyncSession(
-          sessionId: sessionId,
-          metricsCount: fetchedMetrics.length,
-        );
-      }
-    } catch (_) {
-      // Upload gagal tidak mempengaruhi state lokal.
-    }
   }
 
   void _startAutoRefreshTimer() {

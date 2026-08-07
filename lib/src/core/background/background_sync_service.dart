@@ -1,13 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../../data/repositories/health_repository_impl.dart';
-import '../../data/services/supabase_sync_service.dart';
 import '../../domain/services/arrhythmia_warning_assessor.dart';
 import '../../domain/usecases/sync_health_data_usecase.dart';
-import '../config/supabase_config.dart';
 import 'notification_service.dart';
 
 /// Nama task periodik yang berjalan di background.
@@ -30,12 +27,6 @@ void backgroundSyncCallbackDispatcher() {
     try {
       WidgetsFlutterBinding.ensureInitialized();
 
-      // Inisialisasi Supabase di isolate background.
-      await Supabase.initialize(
-        url: SupabaseConfig.url,
-        anonKey: SupabaseConfig.anonKey,
-      );
-
       // Inisialisasi notifikasi lokal. Jangan minta permission dari
       // background isolate — Activity Context tidak tersedia di sini.
       await NotificationService.instance.initialize(requestPermission: false);
@@ -43,7 +34,6 @@ void backgroundSyncCallbackDispatcher() {
       // Siapkan dependency: pakai implementasi yang sudah ada.
       final repo = HealthRepositoryImpl();
       final syncUseCase = SyncHealthDataUseCase(repo);
-      final supabaseService = SupabaseSyncService();
       const assessor = ArrhythmiaWarningAssessor();
 
       // Fetch data terbaru (window 1 jam — cukup untuk menangkap
@@ -54,31 +44,7 @@ void backgroundSyncCallbackDispatcher() {
         return true;
       }
 
-      final diagnostics = await syncUseCase.getLastDiagnostics();
       final warning = assessor.assess(metrics);
-
-      // Upload ke Supabase (fire-and-forget).
-      try {
-        final sessionId = await supabaseService.startSyncSession(
-          lookbackHours: 1,
-        );
-        await Future.wait([
-          supabaseService.uploadMetrics(metrics),
-          supabaseService.uploadArrhythmiaWarning(warning),
-          supabaseService.uploadDiagnostics(
-            diagnostics: diagnostics,
-            syncSessionId: sessionId,
-          ),
-        ]);
-        if (sessionId != null) {
-          await supabaseService.completeSyncSession(
-            sessionId: sessionId,
-            metricsCount: metrics.length,
-          );
-        }
-      } catch (error) {
-        debugPrint('[BackgroundSync] Upload Supabase gagal: $error');
-      }
 
       // Tampilkan notifikasi hanya jika ada perubahan warning.
       if (warning.hasAlert) {
@@ -142,7 +108,7 @@ class BackgroundSyncService {
 
   /// Inisialisasi Workmanager dan daftarkan periodic task.
   ///
-  /// Dipanggil sekali dari `main()` setelah Supabase siap.
+  /// Dipanggil sekali dari `main()` saat aplikasi mulai.
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
