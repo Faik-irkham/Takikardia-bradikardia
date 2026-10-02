@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# File kunci sementara Microsoft Word
+~$*
+
+# Build dan cache Flutter / Android
+build/
+.dart_tool/
+.gradle/
+.cxx/
+.idea/
+*.iml
+local.properties
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Python
+__pycache__/
+*.pyc
