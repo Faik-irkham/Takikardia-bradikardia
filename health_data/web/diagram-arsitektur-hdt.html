@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diagram Ilmiah - Human Digital Twin Middleware</title>
+  <meta name="description"
+    content="Diagram arsitektur ilmiah Clean Architecture + BLoC untuk middleware sinkronisasi data kesehatan berbasis Flutter." />
+
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --ink: #000000;
+      --muted: #333333;
+      --line: #000000;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Times New Roman", Times, serif;
+      line-height: 1.6;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px 60px;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 40px;
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 20px;
+    }
+
+    .hero h1 {
+      margin: 0 0 15px;
+      font-size: 1.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .hero p {
+      margin: 0 auto;
+      max-width: 700px;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .meta {
+      margin-top: 15px;
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      font-size: 0.95rem;
+    }
+
+    .pill {
+      font-weight: bold;
+    }
+
+    .grid {
+      display: flex;
+      flex-direction: column;
+      gap: 50px;
+    }
+
+    .card {
+      background: var(--surface);
+      page-break-inside: avoid;
+    }
+
+    .card-head {
+      margin-bottom: 15px;
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 5px;
+    }
+
+    .card-head p {
+      margin: 8px 0 0;
+      font-size: 1rem;
+      font-style: italic;
+    }
+
+    .diagram {
+      padding: 20px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      background: #fafafa;
+    }
+
+    .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Override Mermaid SVG text for academic font */
+    .mermaid svg text,
+    .mermaid svg .label,
+    .mermaid svg tspan,
+    .mermaid svg .edgeLabel {
+      font-family: "Times New Roman", Times, serif !important;
+      color: #000000 !important;
+      font-size: 14px !important;
+    }
+
+    .mermaid svg .edgeLabel,
+    .mermaid svg .edgeLabel p,
+    .mermaid svg .edgeLabel span {
+      font-size: 12px !important;
+      background-color: transparent !important;
+    }
+
+    .section-title {
+      margin: 50px 0 15px;
+      font-size: 1.15rem;
+      text-transform: uppercase;
+      font-weight: bold;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 5px;
+    }
+
+    .formula {
+      display: grid;
+      gap: 15px;
+    }
+
+    .formula-item {
+      border: 1px solid var(--line);
+      padding: 15px 20px;
+      background: #fafafa;
+    }
+
+    .formula-item b {
+      display: inline-block;
+      margin-bottom: 8px;
+    }
+
+    code {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 1rem;
+      display: block;
+      color: #000;
+    }
+
+    .footer-note {
+      margin-top: 50px;
+      padding-top: 15px;
+      border-top: 1px dashed var(--line);
+      font-size: 0.95rem;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+      .wrap {
+        max-width: 100%;
+        padding: 0;
+      }
+      .card {
+        border: none;
+        margin-bottom: 40px;
+      }
+      .diagram {
+        border: 1px solid #000;
+        background: #fff;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <h1>Diagram Ilmiah Arsitektur Human Digital Twin Middleware</h1>
+      <p>
+        Representasi implementasi kode Flutter saat ini dengan pendekatan
+        Clean Architecture, BLoC, dan pipeline sinkronisasi data fisiologis
+        time-series berfrekuensi tinggi.
+      </p>
+      <div class="meta">
+        <span class="pill">Framework: Flutter</span>
+        <span class="pill">Pattern: BLoC</span>
+        <span class="pill">Arsitektur: Clean Architecture</span>
+        <span class="pill">Format: Abstrak Hitam-Putih (Scientific)</span>
+      </div>
+    </header>
+
+    <section class="grid">
+      <article class="card card-clean-arch">
+        <div class="card-head">
+          <h2>Gambar 1. Diagram Arsitektur Berlapis (Clean Architecture)</h2>
+          <p>
+            Memetakan hubungan antar layer Presentation, Domain, Data, dan
+            external service OS health.
+          </p>
+        </div>
+        <div class="diagram diagram-clean-arch">
+          <div class="mermaid">
+            flowchart TD
+            subgraph R1[" "]
+              direction LR
+              subgraph Pres["1. PRESENTATION"]
+                direction TB
+                UI["UI"] --> EVT["Event"]
+                EVT --> BLOC["BLoC"]
+                BLOC --> ST["State"]
+                ST --> UI
+              end
+              subgraph Domain["2. DOMAIN"]
+                direction TB
+                UC["UseCase"] --> REPO_IF["Repo (Interface)"]
+                REPO_IF --> ENT["Entity"]
+              end
+              Pres -->|Memanggil| Domain
+            end
+
+            subgraph R2[" "]
+              direction LR
+              subgraph Data["3. DATA"]
+                direction TB
+                REPO_IMPL["Repo (Impl)"] --> MODEL["Model"]
+                REPO_IMPL --> FAIL["Failure"]
+                MODEL -->|Extends| ENT
+              end
+              subgraph External["4. EXTERNAL"]
+                direction TB
+                HEALTH_PKG["pkg health"] --> GHC["Health Connect"]
+                HEALTH_PKG --> AHK["HealthKit"]
+              end
+              Data -->|Menggunakan| External
+            end
+            
+            Domain -.->|Diimplementasi oleh| Data
+
+            style R1 fill:none,stroke:none
+            style R2 fill:none,stroke:none
+            style Pres fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style Domain fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style Data fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style External fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 2. Diagram Urutan Sinkronisasi 24 Jam</h2>
+          <p>
+            Menjelaskan alur asinkron end-to-end termasuk permission check,
+            pengambilan data, normalisasi, deduplikasi, dan update state UI.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            sequenceDiagram
+            autonumber
+            actor User
+            participant Page as HealthSyncPage
+            participant Bloc as HealthSyncBloc
+            participant UC as SyncHealthDataUseCase
+            participant Repo as HealthRepositoryImpl
+            participant Health as Health API
+            participant Iso as Isolate
+
+            User->>Page: Tap Sync 24 Jam
+            Page->>Bloc: add(HealthSyncRequested)
+            Bloc->>Bloc: emit(loading)
+            Bloc->>UC: call(endTime, lookback=24h)
+            UC->>Repo: fetchLast24HoursMetrics()
+
+            Repo->>Repo: _ensureConfigured()
+            Repo->>Repo: _requestPermissions()
+            Repo->>Health: getHealthConnectSdkStatus Android
+            Repo->>Health: requestAuthorization(types, READ)
+
+            alt Permission/SDK gagal
+            Repo-->>Bloc: throw HealthFailure
+            Bloc->>Bloc: emit(failure + errorMessage)
+            Bloc-->>Page: state update
+            else Permission sukses
+            Repo->>Health: getHealthDataFromTypes(start, end, trackedTypes)
+            Health-->>Repo: list data points
+            Repo->>Repo: map ke primitive rows
+            Repo->>Iso: normalize dan deduplicate
+            Iso-->>Repo: normalized rows sorted
+            Repo-->>UC: list HealthMetricEntity
+            UC-->>Bloc: metrics
+            Bloc->>Bloc: emit(success, metrics, syncedAt)
+            Bloc-->>Page: render status dan list
+            end
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 3. Diagram State Machine BLoC</h2>
+          <p>
+            Menampilkan transisi state inti untuk analisis reliability dan
+            behavior sistem pada eksperimen.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            stateDiagram-v2
+            [*] --> initial
+
+            initial --> loading: HealthSyncRequested
+            loading --> success: data fetched + normalized
+            loading --> failure: HealthFailure / Exception
+
+            success --> loading: HealthSyncRequested
+            success --> initial: HealthSyncReset
+
+            failure --> loading: HealthSyncRequested
+            failure --> failure: HealthConnectInstallRequested (message update)
+            failure --> initial: HealthSyncReset
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 4. Diagram Pipeline Normalisasi Time-Series</h2>
+          <p>
+            Menegaskan proses transformasi data mentah ke entity terstandar
+            dan peran isolate untuk menjaga responsivitas UI.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            subgraph R1["Fase Ekstraksi (Main Thread)"]
+              direction LR
+              A["Raw Data[]"] --> B["Filter Type"]
+              B --> C["Extract Map"]
+              C --> D["Drop Null"]
+            end
+            subgraph R2["Fase Isolasi (Background Thread)"]
+              direction LR
+              E["Dedup Key"] --> F["Sort Asc"]
+              F --> G["Map Entity"]
+              G --> H["State Sukses"]
+            end
+            D -->|Isolate.run| E
+            
+            style R1 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style R2 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 5. Performance Observation Points</h2>
+          <p>
+            Titik observasi untuk pengukuran latensi, CPU, RAM, dan potensi
+            jank yang relevan untuk paper kuantitatif SINTA.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            subgraph R1["Siklus Permintaan"]
+              direction LR
+              A["Trigger Sync"] --> B["Loading State"]
+              B --> C["Check Perms"]
+              C --> D["Fetch Raw Data"]
+            end
+            subgraph R2["Siklus Pemrosesan"]
+              direction LR
+              E["Map Primitive"] --> F["Isolate Dedup"]
+              F --> G["Map Entity"]
+              G --> H["Render UI"]
+            end
+            D --> E
+            
+            P1[("T1")] -.-> A
+            P2[("T2")] -.-> C
+            P3[("T3")] -.-> D
+            P4[("T4")] -.-> F
+            P5[("T5")] -.-> H
+            
+            M1[["CPU/RAM"]] -.-> D
+            M1 -.-> F
+            M3[["Frame Jank"]] -.-> B
+            M3 -.-> H
+            
+            style R1 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style R2 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 6. Threats to Validity Mapping</h2>
+          <p>
+            Kerangka validitas untuk memperkuat rigor metodologi eksperimen.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+            subgraph R1["Identifikasi Ancaman"]
+              direction LR
+              V1["Internal"] --> I1["Background App"]
+              V2["Construct"] --> I3["Beda Algoritma"]
+              V3["External"] --> I5["Beda Versi OS"]
+              V4["Conclusion"] --> I7["Repetisi Rendah"]
+            end
+            subgraph R2["Strategi Mitigasi"]
+              direction LR
+              M1["Airplane Mode"] 
+              M2["Statistik Median"]
+              M3["Uji Multi-Device"]
+              M4["Filtrasi Outlier"]
+            end
+            I1 --> M1
+            I3 --> M2
+            I5 --> M3
+            I7 --> M4
+            
+            style R1 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+            style R2 fill:#ffffff,stroke:#000000,stroke-width:1px,stroke-dasharray: 5 5
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <h3 class="section-title">KPI Formula (Siap Pakai untuk Manuskrip)</h3>
+    <section class="formula">
+      <div class="formula-item">
+        <b>End-to-end latency</b><br />
+        <code>L_e2e = T5 - T1</code>
+      </div>
+      <div class="formula-item">
+        <b>Permission overhead</b><br />
+        <code>L_perm = T2 - T1</code>
+      </div>
+      <div class="formula-item">
+        <b>Fetch latency</b><br />
+        <code>L_fetch = T3 - T2</code>
+      </div>
+      <div class="formula-item">
+        <b>Normalization latency</b><br />
+        <code>L_norm = T4 - T3</code>
+      </div>
+      <div class="formula-item">
+        <b>Render latency</b><br />
+        <code>L_render = T5 - T4</code>
+      </div>
+      <div class="formula-item">
+        <b>Peak memory delta</b><br />
+        <code>Delta_RAM_peak = RAM_max - RAM_baseline</code>
+      </div>
+      <div class="formula-item">
+        <b>Mean CPU usage</b><br />
+        <code>CPU_mean = (sum(CPU_i))/n</code>
+      </div>
+    </section>
+
+    <p class="footer-note">
+      Disusun untuk keperluan dokumentasi akademik dan karya tulis ilmiah. Representasi visual menggunakan standar diagram warna netral (grayscale).
+    </p>
+  </main>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+    mermaid.initialize({
+      startOnLoad: true,
+      securityLevel: 'loose',
+      theme: 'base',
+      themeVariables: {
+        primaryColor: '#ffffff',
+        primaryTextColor: '#000000',
+        primaryBorderColor: '#000000',
+        lineColor: '#000000',
+        secondaryColor: '#f9f9f9',
+        tertiaryColor: '#ffffff',
+        fontFamily: '"Times New Roman", Times, serif',
+        edgeLabelBackground: '#ffffff',
+        clusterBkg: '#ffffff',
+        clusterBorder: '#000000'
+      }
+    });
+  </script>
+</body>
+
+</html>

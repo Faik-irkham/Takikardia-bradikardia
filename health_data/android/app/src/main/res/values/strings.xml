@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Web Client ID dari Google Cloud Console.
+        Buka: console.cloud.google.com → APIs & Services → Credentials
+        Pilih OAuth Client ID bertipe "Web application" → copy Client ID-nya ke sini.
+
+        Ini BUKAN Android Client ID — harus yang tipe Web application,
+        karena Supabase memvalidasi idToken menggunakan Web Client ID.
+    -->
+    <string name="default_web_client_id">214612640503-3vqscs4h50kd26s44nrj0vcekps14t4f.apps.googleusercontent.com</string>
+</resources>

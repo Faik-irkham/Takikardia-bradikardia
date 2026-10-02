@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diagram Flowchart - Alur Pesan Health Data Sync</title>
+  <meta name="description"
+    content="Diagram flowchart aliran data dari wearable hingga backend Supabase pada middleware Flutter." />
+
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --ink: #000000;
+      --muted: #333333;
+      --line: #000000;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Times New Roman", Times, serif;
+      line-height: 1.6;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px 60px;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 40px;
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 20px;
+    }
+
+    .hero h1 {
+      margin: 0 0 15px;
+      font-size: 1.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .hero p {
+      margin: 0 auto;
+      max-width: 700px;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .meta {
+      margin-top: 15px;
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      font-size: 0.95rem;
+    }
+
+    .pill {
+      font-weight: bold;
+    }
+
+    .grid {
+      display: flex;
+      flex-direction: column;
+      gap: 50px;
+    }
+
+    .card {
+      background: var(--surface);
+      page-break-inside: avoid;
+    }
+
+    .card-head {
+      margin-bottom: 15px;
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 5px;
+    }
+
+    .card-head p {
+      margin: 8px 0 0;
+      font-size: 1rem;
+      font-style: italic;
+    }
+
+    .diagram {
+      padding: 20px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      background: #fafafa;
+    }
+
+    .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Override Mermaid SVG text for academic font */
+    .mermaid svg text,
+    .mermaid svg .label,
+    .mermaid svg tspan,
+    .mermaid svg .edgeLabel {
+      font-family: "Times New Roman", Times, serif !important;
+      color: #000000 !important;
+      font-size: 14px !important;
+    }
+
+    .mermaid svg .edgeLabel,
+    .mermaid svg .edgeLabel p,
+    .mermaid svg .edgeLabel span {
+      font-size: 12px !important;
+      background-color: transparent !important;
+    }
+
+    .footer-note {
+      margin-top: 50px;
+      padding-top: 15px;
+      border-top: 1px dashed var(--line);
+      font-size: 0.95rem;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+
+      .wrap {
+        max-width: 100%;
+        padding: 0;
+      }
+
+      .card {
+        border: none;
+        margin-bottom: 40px;
+      }
+
+      .diagram {
+        border: 1px solid #000;
+        background: #fff;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <h1>Diagram Alur Pesan Health Data Sync</h1>
+      <p>
+        Diagram Flowchart ini menunjukkan alur pesan secara berurutan mulai dari Wearable hingga proses asinkronus ke Backend Supabase.
+      </p>
+      <div class="meta">
+        <span class="pill">Format: Monokrom Akademik (Siap Cetak)</span>
+      </div>
+    </header>
+
+    <section class="grid">
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 1. Alur Flowchart Wearable ke Supabase</h2>
+          <p>
+            Proses pengiriman data detak jantung dari wearable, melalui Companion App dan Health Connect, sinkronisasi di aplikasi utama, hingga dievaluasi untuk mendeteksi aritmia dan diunggah ke backend.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            flowchart TD
+                classDef default fill:#fff,stroke:#000,stroke-width:1px;
+                classDef ext fill:#f4f4f4,stroke:#333,stroke-dasharray: 5 5;
+            
+                W((Wearable))
+                CA[Companion App]
+                HC[(Health Connect)]
+                SB[(Supabase Backend)]
+                
+                subgraph Middleware [Aplikasi Middleware HDT]
+                    direction TB
+                    UI[UI / Timer]
+                    Bloc[HealthSyncBloc]
+                    Repo[HealthRepository]
+                    Assess[Arrhythmia Assessor]
+                end
+            
+                W -->|1. Data BLE| CA
+                CA -->|2. Simpan Data HR| HC
+                
+                HC -.->|3. Trigger Asinkronus| UI
+                UI -->|4. Memicu Sinkronisasi| Bloc
+                Bloc -->|5. Ambil Data| Repo
+                Repo <-->|6. Izin & Baca Data| HC
+                Repo -->|7. Pemetaan Entitas| Bloc
+                Bloc <-->|8. Evaluasi Aritmia| Assess
+                Bloc -->|9. Update Tampilan| UI
+                Bloc -.->|10. Upload Background| SB
+                
+                class W,CA,HC,SB ext;
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <p class="footer-note">
+      Disusun untuk keperluan publikasi ilmiah.
+    </p>
+  </main>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+    mermaid.initialize({
+      startOnLoad: true,
+      securityLevel: 'loose',
+      theme: 'base',
+      themeVariables: {
+        primaryColor: '#ffffff',
+        primaryTextColor: '#000000',
+        primaryBorderColor: '#000000',
+        lineColor: '#000000',
+        secondaryColor: '#f9f9f9',
+        tertiaryColor: '#ffffff',
+        fontFamily: '"Times New Roman", Times, serif',
+        edgeLabelBackground: '#ffffff',
+        clusterBkg: '#ffffff',
+        clusterBorder: '#000000'
+      }
+    });
+  </script>
+</body>
+
+</html>

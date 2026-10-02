@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diagram Sekuens - Health Data Sync Middleware</title>
+  <meta name="description"
+    content="Diagram sekuens autentikasi dan sinkronisasi data kesehatan pada middleware Flutter sesuai implementasi aktual." />
+
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --ink: #000000;
+      --muted: #333333;
+      --line: #000000;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Times New Roman", Times, serif;
+      line-height: 1.6;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px 60px;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 40px;
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 20px;
+    }
+
+    .hero h1 {
+      margin: 0 0 15px;
+      font-size: 1.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .hero p {
+      margin: 0 auto;
+      max-width: 700px;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .meta {
+      margin-top: 15px;
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      font-size: 0.95rem;
+    }
+
+    .pill {
+      font-weight: bold;
+    }
+
+    .grid {
+      display: flex;
+      flex-direction: column;
+      gap: 50px;
+    }
+
+    .card {
+      background: var(--surface);
+      page-break-inside: avoid;
+    }
+
+    .card-head {
+      margin-bottom: 15px;
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 5px;
+    }
+
+    .card-head p {
+      margin: 8px 0 0;
+      font-size: 1rem;
+      font-style: italic;
+    }
+
+    .diagram {
+      padding: 20px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      background: #fafafa;
+    }
+
+    .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Override Mermaid SVG text for academic font */
+    .mermaid svg text,
+    .mermaid svg .label,
+    .mermaid svg tspan,
+    .mermaid svg .edgeLabel {
+      font-family: "Times New Roman", Times, serif !important;
+      color: #000000 !important;
+      font-size: 14px !important;
+    }
+
+    .mermaid svg .edgeLabel,
+    .mermaid svg .edgeLabel p,
+    .mermaid svg .edgeLabel span {
+      font-size: 12px !important;
+      background-color: transparent !important;
+    }
+
+    .footer-note {
+      margin-top: 50px;
+      padding-top: 15px;
+      border-top: 1px dashed var(--line);
+      font-size: 0.95rem;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+
+      .wrap {
+        max-width: 100%;
+        padding: 0;
+      }
+
+      .card {
+        border: none;
+        margin-bottom: 40px;
+      }
+
+      .diagram {
+        border: 1px solid #000;
+        background: #fff;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <h1>Diagram Sekuens Sistem Health Data Sync</h1>
+      <p>
+        Diagram Sekuens (Sequence Diagram) ini menggantikan penjelasan kode panjang mengenai Event, State,
+        dan BLoC. Diagram ini menunjukkan urutan waktu bagaimana aplikasi menarik data kesehatan.
+      </p>
+      <div class="meta">
+        <span class="pill">Format: Monokrom Akademik (Siap Cetak)</span>
+      </div>
+    </header>
+
+    <section class="grid">
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 1. Autentikasi dan Routing Sesi</h2>
+          <p>
+            AuthWrapper menentukan halaman awal berdasarkan status sesi Supabase, kemudian membuat BLoC
+            ketika sesi valid.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            sequenceDiagram
+            autonumber
+            participant User
+            participant App as Flutter App
+            participant Auth as AuthWrapper
+            participant UI as LoginPage
+            participant SDK as Supabase SDK
+            participant SB as Supabase Auth
+            participant Bloc as HealthSyncBloc
+            participant Page as HealthSyncPage
+
+            User->>App: Launch application
+            App->>SDK: Supabase.initialize()
+            SDK->>SB: Validate session
+            SB-->>SDK: Session or null
+            App->>Auth: Build AuthWrapper
+            Auth->>SDK: Subscribe authStateChanges
+
+            alt Session absent
+            User->>UI: Tap "Login"
+            UI->>SDK: signInAnonymously()
+            SDK->>SB: Create anonymous session
+            SB-->>SDK: Session
+            SDK-->>Auth: authStateChanges event
+            else Session present
+            SDK-->>Auth: authStateChanges event
+            end
+
+            Auth->>Bloc: Create BLoC
+            Auth->>Page: Show HealthSyncPage
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Gambar 2. Sinkronisasi Data Kesehatan (Manual atau Otomatis)</h2>
+          <p>
+            BLoC mengorkestrasi event manual/otomatis (Timer dengan penyesuaian Lifecycle/Backoff), 
+            melakukan batch fetch, menangani fallback data (seperti suhu atau SpO2), normalisasi Isolate, 
+            hingga unggah asinkron ke Supabase.
+          </p>
+        </div>
+        <div class="diagram">
+          <div class="mermaid">
+            sequenceDiagram
+            autonumber
+            participant User
+            participant App as App Lifecycle
+            participant UI as HealthSyncPage (Presentation)
+            participant Bloc as HealthSyncBloc (Presentation)
+            participant UC as SyncHealthDataUseCase (Domain)
+            participant Repo as HealthRepositoryImpl (Data)
+            participant Health as Health Connect (Provider)
+            participant Iso as Isolate (Normalize)
+            participant Assess as ArrhythmiaWarningAssessor (Domain)
+            participant SB as SupabaseSyncService (Service)
+
+            alt Manual Sync / Initial Load
+            UI->>Bloc: HealthSyncRequested(backgroundRefresh: false)
+            Bloc->>Bloc: Set Loading state
+            else Auto Refresh (Timer)
+            App->>Bloc: didChangeAppLifecycleState
+            Bloc->>Bloc: Adjust Timer (Foreground or Background interval)
+            Bloc->>Bloc: HealthSyncRequested(backgroundRefresh: true)
+            end
+
+            Bloc->>UC: call(endTime, lookback)
+            UC->>Repo: fetchLast24HoursMetrics()
+            Repo->>Repo: Check throttle minFetchInterval
+            
+            Repo->>Health: Request and Cache Permissions
+
+            alt Rate Limited Quota Exceeded
+            Health-->>Repo: Rate Limit Error
+            Repo-->>Bloc: Exception
+            Bloc->>Bloc: Increase backoff multiplier and Restart Timer
+            Bloc-->>UI: Show Rate Limit message
+            else Permission Denied or Not Installed
+            Health-->>Repo: denied or unavailable
+            Repo-->>Bloc: PermissionDeniedFailure
+            Bloc->>Bloc: Set Failure state
+            Bloc-->>UI: Render error and install prompt
+            
+            opt Install Health Connect
+            User->>UI: Tap Install
+            UI->>Bloc: HealthConnectInstallRequested
+            Bloc->>UC: promptInstallHealthConnect()
+            UC->>Repo: promptInstallHealthConnect()
+            Repo->>Health: Open install intent
+            end
+
+            else Permission Granted
+            Repo->>Health: Batch Fetch getHealthDataFromTypes
+            Health-->>Repo: Raw data points
+            
+            opt Fallback for Sparse Metrics
+            Repo->>Health: Fetch 30 days or 3 years fallback
+            Health-->>Repo: Additional raw data points
+            end
+
+            Repo->>Iso: Isolate.run Normalize and Deduplicate
+            Iso-->>Repo: Standardized primitive maps
+            Repo-->>UC: List HealthMetricEntity
+            UC-->>Bloc: Metrics
+            
+            Bloc->>UC: getLastDiagnostics()
+            UC->>Repo: getLastDiagnostics()
+            Repo-->>UC: Diagnostics
+            UC-->>Bloc: Diagnostics
+            
+            Bloc->>Assess: assess(metrics)
+            Assess-->>Bloc: ArrhythmiaWarning
+            
+            Bloc->>Bloc: Set Success state
+            Bloc-->>UI: Render metrics and warning
+            
+            par Upload to Supabase Fire-and-forget
+            Bloc->>SB: uploadMetrics()
+            Bloc->>SB: uploadArrhythmiaWarning()
+            Bloc->>SB: uploadDiagnostics()
+            end
+            end
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <p class="footer-note">
+      Disusun untuk keperluan publikasi ilmiah. Diagram menggunakan istilah standar: Presentation Layer, Domain
+      Layer, Data Layer, Repository, Use Case, dan Health Provider.
+    </p>
+  </main>
+
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+    mermaid.initialize({
+      startOnLoad: true,
+      securityLevel: 'loose',
+      theme: 'base',
+      themeVariables: {
+        primaryColor: '#ffffff',
+        primaryTextColor: '#000000',
+        primaryBorderColor: '#000000',
+        lineColor: '#000000',
+        secondaryColor: '#f9f9f9',
+        tertiaryColor: '#ffffff',
+        fontFamily: '"Times New Roman", Times, serif',
+        edgeLabelBackground: '#ffffff',
+        clusterBkg: '#ffffff',
+        clusterBorder: '#000000'
+      }
+    });
+  </script>
+</body>
+
+</html>

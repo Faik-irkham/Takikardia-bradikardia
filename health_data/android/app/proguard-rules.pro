@@ -1,0 +1,25 @@
+# Suppress warnings for optional FitCloud integrations that are not shipped in this app.
+# These rules are derived from build/app/outputs/mapping/release/missing_rules.txt.
+-dontwarn com.android.mltcode.paycertification.call.VerificationListener
+-dontwarn com.android.mltcode.paycertificationapi.IWrite
+-dontwarn com.android.mltcode.paycertificationapi.PayCertificationApi
+-dontwarn com.artillery.ctc.CtHelper$Companion
+-dontwarn com.artillery.ctc.CtHelper
+-dontwarn com.artillery.ctc.base.AsrSilkyModel
+-dontwarn com.artillery.ctc.base.Audio2TextBodyRaw
+-dontwarn com.artillery.ctc.base.ChatPictureRequestBody$ChatOverseasPictureParams
+-dontwarn com.artillery.ctc.base.ChatPictureRequestBody$ChatPictureParams
+-dontwarn com.artillery.ctc.base.ChatPictureRequestBody
+-dontwarn com.artillery.ctc.base.ChatRequestBody$Data
+-dontwarn com.artillery.ctc.base.ChatRequestBody$DcsData
+-dontwarn com.artillery.ctc.base.ChatRequestBody$Messages
+-dontwarn com.artillery.ctc.base.ChatRequestBody$Oversea
+-dontwarn com.artillery.ctc.base.ChatRequestBody
+-dontwarn com.artillery.ctc.base.FunctionType
+-dontwarn com.artillery.ctc.base.GPTInternalBody
+-dontwarn com.artillery.ctc.base.Text2AudioSilkyBody
+-dontwarn com.artillery.ctc.base.Text2AudioSilkyConfig
+-dontwarn com.artillery.ctc.interfaces.IChatCallback
+-dontwarn com.artillery.ctc.interfaces.IChatPictureCallback
+-dontwarn com.artillery.ctc.interfaces.ISimpleCallback
+-dontwarn com.topstep.opus.tool.OpusDecoder
