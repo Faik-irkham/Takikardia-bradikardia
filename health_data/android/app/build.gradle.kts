@@ -70,11 +70,6 @@ dependencies {
     implementation("androidx.health.connect:connect-client:1.1.0-rc01")
     // ──────────────────────────────────────────────────────────────────────
 
-    // ─── FitCloud SDK (dinonaktifkan, diganti Google Health Connect) ───────
-    // implementation("androidx.lifecycle:lifecycle-process:2.8.4")
-    // implementation("com.topstep.wearkit:sdk-base:3.0.2")
-    // implementation("com.topstep.wearkit:sdk-fitcloud:3.0.2")
-    // ──────────────────────────────────────────────────────────────────────
 }
 
 flutter {
