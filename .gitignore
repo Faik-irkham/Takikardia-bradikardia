@@ -18,3 +18,17 @@ local.properties
 # Python
 __pycache__/
 *.pyc
+
+# Dokumen penelitian (tidak dilacak git; hanya kode sistem yang dilacak)
+*.docx
+*.doc
+*.pdf
+*.xlsx
+*.xls
+*.pptx
+/*.md
+!/README.md
+# Skrip Python untuk mengolah naskah di root
+/*.py
+# Data dan hasil analisis penelitian
+/data/
