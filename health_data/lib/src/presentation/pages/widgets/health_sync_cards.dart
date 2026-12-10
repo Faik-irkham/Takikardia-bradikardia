@@ -1,5 +1,7 @@
 part of '../health_sync_page.dart';
 
+// dart:async di-import via part of health_sync_page.dart
+
 class _WarningCard extends StatelessWidget {
   const _WarningCard({required this.warning});
 
@@ -151,7 +153,6 @@ class _AutoSyncStatusCard extends StatefulWidget {
   State<_AutoSyncStatusCard> createState() => _AutoSyncStatusCardState();
 }
 
-
 class _AutoSyncStatusCardState extends State<_AutoSyncStatusCard>
     with WidgetsBindingObserver {
   AppLifecycleState? _lifecycle;
@@ -176,17 +177,19 @@ class _AutoSyncStatusCardState extends State<_AutoSyncStatusCard>
 
   @override
   Widget build(BuildContext context) {
-    final isForeground = _lifecycle == AppLifecycleState.resumed ||
-        _lifecycle == null;
+    final isForeground =
+        _lifecycle == AppLifecycleState.resumed || _lifecycle == null;
     final label = isForeground
-        ? 'Foreground aktif · refresh tiap 1 menit'
+        ? 'Foreground aktif · refresh tiap 5 menit'
         : 'Background aktif · refresh tiap 5 menit (Workmanager)';
     final detail = isForeground
         ? 'Saat aplikasi tertutup, Workmanager tetap sync tiap ±15 menit dan '
-            'mengirim notifikasi jika ada peringatan.'
+              'mengirim notifikasi jika ada peringatan.'
         : 'Aplikasi di latar belakang. Notifikasi akan muncul bila ada '
-            'peringatan baru.';
-    final color = isForeground ? const Color(0xFF2E7D32) : const Color(0xFF37474F);
+              'peringatan baru.';
+    final color = isForeground
+        ? const Color(0xFF2E7D32)
+        : const Color(0xFF37474F);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -198,9 +201,7 @@ class _AutoSyncStatusCardState extends State<_AutoSyncStatusCard>
       child: Row(
         children: [
           Icon(
-            isForeground
-                ? Icons.flash_on_rounded
-                : Icons.cloud_sync_outlined,
+            isForeground ? Icons.flash_on_rounded : Icons.cloud_sync_outlined,
             color: color,
             size: 18,
           ),
@@ -277,7 +278,6 @@ class _CategoryChip extends StatelessWidget {
   }
 }
 
-
 class _StatusCard extends StatelessWidget {
   const _StatusCard({required this.state});
 
@@ -294,7 +294,7 @@ class _StatusCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Color(0XFF000000),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: statusColor, width: 1.5),
       ),
@@ -397,32 +397,9 @@ class _StatusCard extends StatelessWidget {
             ),
             const SizedBox(height: 20),
 
-            // Last Sync Time
+            // Last Sync Time - dengan relative time yang auto-update
             if (state.syncedAt != null)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F5F5),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFBDBDBD)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.schedule, size: 16, color: Color(0xFF424242)),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Terakhir sinkron: ${DateFormat('dd MMM HH:mm').format(state.syncedAt!)}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: const Color(0xFF212121),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _LastSyncIndicator(syncedAt: state.syncedAt!),
             if (state.status == HealthSyncStatus.success &&
                 state.errorMessage != null) ...[
               const SizedBox(height: 10),
@@ -493,6 +470,81 @@ class _StatusCard extends StatelessWidget {
   }
 }
 
+/// Widget untuk menampilkan "Last sync: X minutes ago" yang auto-update.
+class _LastSyncIndicator extends StatefulWidget {
+  const _LastSyncIndicator({required this.syncedAt});
+
+  final DateTime syncedAt;
+
+  @override
+  State<_LastSyncIndicator> createState() => _LastSyncIndicatorState();
+}
+
+class _LastSyncIndicatorState extends State<_LastSyncIndicator> {
+  late Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Update setiap 10 detik untuk menampilkan "X minutes ago" yang akurat
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final diff = now.difference(widget.syncedAt);
+
+    String timeAgo;
+    if (diff.inSeconds < 60) {
+      timeAgo = 'baru saja';
+    } else if (diff.inMinutes < 60) {
+      timeAgo = '${diff.inMinutes} menit yang lalu';
+    } else if (diff.inHours < 24) {
+      timeAgo = '${diff.inHours} jam yang lalu';
+    } else {
+      timeAgo = '${diff.inDays} hari yang lalu';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F5F5),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFBDBDBD)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.schedule, size: 16, color: Color(0xFF424242)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Terakhir sinkron: $timeAgo',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: const Color(0xFF212121),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            DateFormat('HH:mm').format(widget.syncedAt),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: const Color(0xFF757575)),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _StatCard extends StatelessWidget {
   const _StatCard({
@@ -532,10 +584,7 @@ class _StatCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               label,
-              style: const TextStyle(
-                color: Color(0xFF424242),
-                fontSize: 11,
-              ),
+              style: const TextStyle(color: Color(0xFF424242), fontSize: 11),
               textAlign: TextAlign.center,
             ),
           ],
@@ -544,5 +593,3 @@ class _StatCard extends StatelessWidget {
     );
   }
 }
-
-

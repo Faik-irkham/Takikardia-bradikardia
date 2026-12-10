@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../../data/repositories/health_repository_impl.dart';
+import '../../data/services/supabase_sync_service.dart';
 import '../../domain/services/arrhythmia_warning_assessor.dart';
 import '../../domain/usecases/sync_health_data_usecase.dart';
 import 'notification_service.dart';
@@ -45,6 +46,21 @@ void backgroundSyncCallbackDispatcher() {
       }
 
       final warning = assessor.assess(metrics);
+      final diagnostics = await repo.getLastDiagnostics();
+
+      // Upload ke Supabase (fire-and-forget di background)
+      try {
+        await SupabaseSyncService.instance.uploadSyncSession(
+          metrics: metrics,
+          warning: warning,
+          diagnostics: diagnostics,
+          lookback: const Duration(hours: 1),
+        );
+        debugPrint('[BackgroundSync] Data berhasil diupload ke Supabase.');
+      } catch (error) {
+        debugPrint('[BackgroundSync] Gagal upload ke Supabase: $error');
+        // Tidak gagalkan task jika upload gagal
+      }
 
       // Tampilkan notifikasi hanya jika ada perubahan warning.
       if (warning.hasAlert) {

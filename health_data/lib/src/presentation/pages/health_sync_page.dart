@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -16,7 +17,6 @@ import 'warning_latency_page.dart';
 part 'widgets/health_sync_cards.dart';
 part 'widgets/health_sync_diagnostics.dart';
 part 'widgets/health_sync_views.dart';
-
 
 class HealthSyncPage extends StatelessWidget {
   const HealthSyncPage({super.key});
@@ -56,113 +56,138 @@ class HealthSyncPage extends StatelessWidget {
         ),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildActionButtons(context),
-                const SizedBox(height: 24),
+        child: RefreshIndicator(
+          onRefresh: () async {
+            final completer = Completer<void>();
+            context.read<HealthSyncBloc>().add(
+              const HealthSyncRequested(lookback: Duration(days: 7)),
+            );
 
-                // Status Card
-                BlocBuilder<HealthSyncBloc, HealthSyncState>(
-                  builder: (context, state) {
-                    return _StatusCard(state: state);
-                  },
-                ),
-                const SizedBox(height: 24),
+            // Tunggu sampai status berubah dari loading
+            final subscription = context.read<HealthSyncBloc>().stream.listen((
+              state,
+            ) {
+              if (state.status != HealthSyncStatus.loading &&
+                  !completer.isCompleted) {
+                completer.complete();
+              }
+            });
 
-                BlocBuilder<HealthSyncBloc, HealthSyncState>(
-                  builder: (context, state) {
-                    if (!state.arrhythmiaWarning.hasAlert) {
-                      return const SizedBox.shrink();
-                    }
+            await completer.future.timeout(
+              const Duration(seconds: 30),
+              onTimeout: () => subscription.cancel(),
+            );
+            subscription.cancel();
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildActionButtons(context),
+                  const SizedBox(height: 24),
 
-                    return _WarningCard(warning: state.arrhythmiaWarning);
-                  },
-                ),
+                  // Status Card
+                  BlocBuilder<HealthSyncBloc, HealthSyncState>(
+                    builder: (context, state) {
+                      return _StatusCard(state: state);
+                    },
+                  ),
+                  const SizedBox(height: 24),
 
-                const SizedBox(height: 24),
+                  BlocBuilder<HealthSyncBloc, HealthSyncState>(
+                    builder: (context, state) {
+                      if (!state.arrhythmiaWarning.hasAlert) {
+                        return const SizedBox.shrink();
+                      }
 
-                // Content Section
-                BlocBuilder<HealthSyncBloc, HealthSyncState>(
-                  builder: (context, state) {
-                    if (state.status == HealthSyncStatus.loading &&
-                        state.metrics.isEmpty) {
-                      return _LoadingState();
-                    }
+                      return _WarningCard(warning: state.arrhythmiaWarning);
+                    },
+                  ),
 
-                    if (state.status == HealthSyncStatus.failure &&
-                        state.metrics.isEmpty) {
-                      return _FailureState(
-                        errorMessage: state.errorMessage,
-                        requiresInstall: state.requiresHealthConnectInstall,
-                        onInstallTap: () {
-                          context.read<HealthSyncBloc>().add(
-                            const HealthConnectInstallRequested(),
-                          );
-                        },
-                      );
-                    }
+                  const SizedBox(height: 24),
 
-                    if (state.status == HealthSyncStatus.loading &&
-                        state.metrics.isNotEmpty) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF5F5F5),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color(0xFFBDBDBD),
+                  // Content Section
+                  BlocBuilder<HealthSyncBloc, HealthSyncState>(
+                    builder: (context, state) {
+                      if (state.status == HealthSyncStatus.loading &&
+                          state.metrics.isEmpty) {
+                        return _LoadingState();
+                      }
+
+                      if (state.status == HealthSyncStatus.failure &&
+                          state.metrics.isEmpty) {
+                        return _FailureState(
+                          errorMessage: state.errorMessage,
+                          requiresInstall: state.requiresHealthConnectInstall,
+                          onInstallTap: () {
+                            context.read<HealthSyncBloc>().add(
+                              const HealthConnectInstallRequested(),
+                            );
+                          },
+                        );
+                      }
+
+                      if (state.status == HealthSyncStatus.loading &&
+                          state.metrics.isNotEmpty) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF5F5F5),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFFBDBDBD),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Color(0xFF1565C0),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      'Memperbarui data terbaru...',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF212121),
+                                          ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Color(0xFF1565C0),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    'Memperbarui data terbaru...',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF212121),
-                                        ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          _buildMetricsContent(context, state),
-                        ],
-                      );
-                    }
+                            const SizedBox(height: 20),
+                            _buildMetricsContent(context, state),
+                          ],
+                        );
+                      }
 
-                    if (state.metrics.isEmpty &&
-                        state.status == HealthSyncStatus.success) {
-                      return _EmptyState();
-                    }
-                    return _buildMetricsContent(context, state);
-                  },
-                ),
-              ],
+                      if (state.metrics.isEmpty &&
+                          state.status == HealthSyncStatus.success) {
+                        return _EmptyState();
+                      }
+                      return _buildMetricsContent(context, state);
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -259,4 +284,3 @@ class HealthSyncPage extends StatelessWidget {
     return _EmptyState();
   }
 }
-

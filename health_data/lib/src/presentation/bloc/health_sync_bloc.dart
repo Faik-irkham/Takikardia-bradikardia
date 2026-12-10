@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/background/notification_service.dart';
 import '../../core/error/health_failures.dart';
 import '../../data/services/local_cache_service.dart';
+import '../../data/services/supabase_sync_service.dart';
 import '../../data/services/warning_latency_tracker.dart';
 import '../../domain/entities/arrhythmia_warning_entity.dart';
 import '../../domain/services/arrhythmia_warning_assessor.dart';
@@ -14,12 +15,14 @@ import '../../domain/usecases/sync_health_data_usecase.dart';
 import 'health_sync_event.dart';
 import 'health_sync_state.dart';
 
-class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with WidgetsBindingObserver {
+class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState>
+    with WidgetsBindingObserver {
   HealthSyncBloc({
     required SyncHealthDataUseCase syncHealthDataUseCase,
     WarningLatencyTracker? warningLatencyTracker,
   }) : _syncHealthDataUseCase = syncHealthDataUseCase,
-       _warningLatencyTracker = warningLatencyTracker ?? WarningLatencyTracker(),
+       _warningLatencyTracker =
+           warningLatencyTracker ?? WarningLatencyTracker(),
        _warningAssessor = const ArrhythmiaWarningAssessor(),
        super(const HealthSyncState()) {
     on<HealthSyncRequested>(_onHealthSyncRequested);
@@ -64,40 +67,36 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
     final lastSyncAt = await LocalCacheService.instance.loadLastSyncAt();
 
     if (cachedMetrics.isNotEmpty) {
-      add(HealthCacheLoaded(
-        metrics: cachedMetrics,
-        syncedAt: lastSyncAt,
-      ));
+      add(HealthCacheLoaded(metrics: cachedMetrics, syncedAt: lastSyncAt));
     }
 
     // Selalu fetch data terbaru setelah cache dimuat.
     add(const HealthSyncRequested(lookback: _autoSeedLookback));
   }
 
-  void _onCacheLoaded(
-    HealthCacheLoaded event,
-    Emitter<HealthSyncState> emit,
-  ) {
+  void _onCacheLoaded(HealthCacheLoaded event, Emitter<HealthSyncState> emit) {
     // Hanya tampilkan cache jika belum ada data (belum selesai fetch).
     if (state.metrics.isEmpty) {
       final warning = _warningAssessor.assess(event.metrics);
-      emit(state.copyWith(
-        status: HealthSyncStatus.success,
-        metrics: event.metrics,
-        arrhythmiaWarning: warning,
-        syncedAt: event.syncedAt,
-        clearError: true,
-      ));
+      emit(
+        state.copyWith(
+          status: HealthSyncStatus.success,
+          metrics: event.metrics,
+          arrhythmiaWarning: warning,
+          syncedAt: event.syncedAt,
+          clearError: true,
+        ),
+      );
     }
   }
 
   // Sesuai dokumentasi Android Health Connect:
   // "Rate limiting applies to all Health Connect API calls."
   // "Avoid calling Health Connect APIs more frequently than necessary."
-  // Foreground: 1 menit untuk monitoring real-time
+  // Foreground: 5 menit — sesuai batch sync interval FitCloud Pro ke Health Connect
   // Background: 5 menit untuk efisiensi baterai
-  static const int _maxBackoffMultiplier = 4; // Max 4 menit (1m * 4) untuk foreground
-  static const Duration _foregroundRefreshInterval = Duration(minutes: 1);
+  static const int _maxBackoffMultiplier = 4;
+  static const Duration _foregroundRefreshInterval = Duration(minutes: 5);
   static const Duration _backgroundRefreshInterval = Duration(minutes: 5);
 
   static const Duration _autoRefreshLookback = Duration(minutes: 15);
@@ -134,10 +133,17 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
       // Reset rate limit counter jika berhasil
       _consecutiveRateLimitErrors = 0;
 
-      // Jika background refresh dan tidak ada data baru, skip update
+      // Jika background refresh dan tidak ada data baru, tetap emit untuk update timestamp
       if (event.backgroundRefresh && fetchedMetrics.isEmpty) {
         debugPrint(
-          '[HealthSyncBloc] Background refresh: tidak ada data baru, skip update',
+          '[HealthSyncBloc] Background refresh: tidak ada data baru, update timestamp saja',
+        );
+        emit(
+          state.copyWith(
+            status: HealthSyncStatus.success,
+            syncedAt: DateTime.now(),
+            clearError: true,
+          ),
         );
         return;
       }
@@ -196,6 +202,16 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
 
       // Simpan metrik ke cache lokal agar tersedia saat app dibuka kembali.
       unawaited(LocalCacheService.instance.saveMetrics(metrics));
+
+      // Upload ke Supabase (fire-and-forget, tidak mengganggu UI)
+      unawaited(
+        SupabaseSyncService.instance.uploadSyncSession(
+          metrics: metrics,
+          warning: warning,
+          diagnostics: diagnostics,
+          lookback: event.lookback,
+        ),
+      );
     } on HealthConnectUnavailableFailure catch (failure) {
       if (event.backgroundRefresh && state.metrics.isNotEmpty) {
         emit(
@@ -243,8 +259,8 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
     } catch (error) {
       // Deteksi rate limit error
       final errorMsg = error.toString();
-      final isRateLimited = errorMsg.contains('Rate limited') ||
-                           errorMsg.contains('quota');
+      final isRateLimited =
+          errorMsg.contains('Rate limited') || errorMsg.contains('quota');
 
       if (isRateLimited) {
         _consecutiveRateLimitErrors++;
@@ -443,9 +459,7 @@ class HealthSyncBloc extends Bloc<HealthSyncEvent, HealthSyncState> with Widgets
     _lastNotifiedCategories = Set.unmodifiable(warning.categories);
 
     // Fire-and-forget: notifikasi tidak boleh memblokir update UI.
-    unawaited(
-      NotificationService.instance.showWarningNotification(warning),
-    );
+    unawaited(NotificationService.instance.showWarningNotification(warning));
   }
 
   bool _setEquals(Set<Object?> a, Set<Object?> b) {
