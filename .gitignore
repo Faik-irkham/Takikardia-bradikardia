@@ -32,3 +32,9 @@ __pycache__/
 /*.py
 # Data dan hasil analisis penelitian
 /data/
+
+# Dokumentasi internal penelitian
+/docs/
+health_data/docs/
+# Data mentah
+*.csv

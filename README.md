@@ -4,19 +4,17 @@ Penelitian pemantauan takikardia dan bradikardia pada *low-end wearable* melalui
 
 ## Isi repositori
 
-| Folder / file | Isi |
+| Folder | Isi |
 |---|---|
 | `health_data/` | Aplikasi pemantauan (Flutter, Clean Architecture + BLoC) |
 | `fitcloud_flutter/`, `fitcloud_spike/` | Uji coba integrasi SDK FitCloud |
-| `data/` | Ekspor basis data Supabase dan skrip analisis Paper 1B |
-| `NASKAH-*.md`, `*.docx` | Naskah paper |
-| `PROTOKOL-PENGUMPULAN-DATA.md` | Protokol studi prospektif ambang adaptif |
 
-## Menjalankan analisis Paper 1B
+Logika peringatan takikardia, bradikardia, dan aritmia berada di
+`health_data/lib/src/domain/services/arrhythmia_warning_assessor.dart`.
 
-```bash
-cd data
-python3 analisis_paper1b.py
-```
+## Konfigurasi
 
-Keluaran (tabel, gambar, ringkasan) tersimpan di `data/hasil_1b/`.
+Isi URL dan kunci Supabase di
+`health_data/lib/src/core/config/supabase_config.dart` sebelum menjalankan
+aplikasi. Kunci penandatangan rilis (`key.properties` dan `*.jks`) disimpan di
+luar repositori.
