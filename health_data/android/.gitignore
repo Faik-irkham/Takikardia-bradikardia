@@ -7,7 +7,7 @@ gradle-wrapper.jar
 GeneratedPluginRegistrant.java
 .cxx/
 
-# key.properties and keystore are tracked (private repo)
-# key.properties
-# **/*.keystore
-# **/*.jks
+# Kunci penandatangan aplikasi tidak boleh masuk repositori
+key.properties
+**/*.keystore
+**/*.jks
